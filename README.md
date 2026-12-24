@@ -9,6 +9,17 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Local proxy** tab and its own application ID, so it can
 be installed beside the upstream app. Android allows only one active VPN per user.
 
+## Download the Android test build
+
+[Download OpenVPN Proxy 0.1.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/raw/refs/heads/downloads/OpenVPN-Proxy-0.1.0-debug.apk)
+([GitHub file page](https://github.com/aydinfarro/OpenVPN-Proxy/blob/downloads/OpenVPN-Proxy-0.1.0-debug.apk) → **Download raw file**).
+
+This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
+It was built from [78f0f2e](https://github.com/aydinfarro/OpenVPN-Proxy/tree/78f0f2e564080422508fee060e704f9323e68ca5).
+The APK signature and 49 automated tests passed. Live provider testing is pending.
+
+SHA-256 `dd147942c8d7d4e38a918ad3a47991abefd0fafda43205d211cc4a0296c43e57`
+
 ## Use on your phone
 
 1. Install the APK, then import your provider's `.ovpn` file on **Profiles**.
@@ -37,6 +48,24 @@ or proxy stop. Listeners restart after reconnection. Routing mode changes requir
 a disconnected VPN. The fork always includes its own package in the VPN so proxy
 traffic cannot be excluded through the profile's app list. Server/profile route
 restrictions still apply.
+
+## Check proxy-only routing on Android
+
+Use a full-tunnel profile with a different public IP from your normal connection.
+Enable **Route only proxy traffic** while disconnected, apply, then connect.
+The Local proxy tab should show **Running through your VPN**.
+With curl in Termux on the same phone, compare these three requests.
+
+```sh
+curl -4 --max-time 15 https://api.ipify.org
+curl --max-time 15 --proxy socks5h://127.0.0.1:10808 https://api.ipify.org
+curl --max-time 15 --proxy http://127.0.0.1:10809 https://api.ipify.org
+```
+
+The first request should use your regular connection. Both proxy requests should
+show a VPN exit IP and increase the traffic counters. Disconnect the VPN and
+repeat. The two proxy requests should fail while the direct request still works.
+If the ports were changed, use the saved numbers shown in the app.
 
 ## Current scope
 
