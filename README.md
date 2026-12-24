@@ -11,8 +11,8 @@ be installed beside the upstream app. Android allows only one active VPN per use
 
 ## Download the Android test build
 
-[Download OpenVPN Proxy 0.1.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/raw/refs/heads/downloads/OpenVPN-Proxy-0.1.0-debug.apk)
-([GitHub file page](https://github.com/aydinfarro/OpenVPN-Proxy/blob/downloads/OpenVPN-Proxy-0.1.0-debug.apk) → **Download raw file**).
+[Download OpenVPN Proxy 0.1.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.1.0/OpenVPN-Proxy-0.1.0-debug.apk)
+([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.1.0) → **Assets** → **OpenVPN-Proxy-0.1.0-debug.apk**).
 
 This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
 It was built from [78f0f2e](https://github.com/aydinfarro/OpenVPN-Proxy/tree/78f0f2e564080422508fee060e704f9323e68ca5).
