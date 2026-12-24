@@ -6,29 +6,32 @@ An Android OpenVPN client with **phone-local SOCKS5 and HTTP proxies**, based on
 The native client remains available: `.ovpn` import, multiple profiles, certificate
 and username/password authentication, OpenVPN 2/3 engines, DNS and route settings,
 per-app VPN selection, connection logs, traffic graphs, reconnect, and Android VPN
-controls. This fork adds a **Local proxy** tab and its own application ID, so it can
+controls. This fork adds a **Connection** tab and its own application ID, so it can
 be installed beside the upstream app. Android allows only one active VPN per user.
 
 ## Download the Android test build
 
-[Download OpenVPN Proxy 0.1.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.1.0/OpenVPN-Proxy-0.1.0-debug.apk)
-([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.1.0) → **Assets** → **OpenVPN-Proxy-0.1.0-debug.apk**).
+[Download OpenVPN Proxy 0.2.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.2.0/OpenVPN-Proxy-0.2.0-debug.apk)
+([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.2.0) → **Assets** → **OpenVPN-Proxy-0.2.0-debug.apk**).
 
 This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
-It was built from [78f0f2e](https://github.com/aydinfarro/OpenVPN-Proxy/tree/78f0f2e564080422508fee060e704f9323e68ca5).
-The APK signature and 49 automated tests passed. Live provider testing is pending.
+It was built from [d89f263](https://github.com/aydinfarro/OpenVPN-Proxy/tree/d89f263).
+The APK signature and 51 automated tests passed. Live provider testing is pending.
 
-SHA-256 `dd147942c8d7d4e38a918ad3a47991abefd0fafda43205d211cc4a0296c43e57`
+SHA-256 `1049f5725894621c586fd3042f2b2767f06d3517f64d79fa579d06a3a08a0ef3`
 
 ## Use on your phone
 
 1. Install the APK, then import your provider's `.ovpn` file on **Profiles**.
-2. Open **Local proxy**, enable it, choose protocols/ports, and tap **Apply settings**.
-3. Optionally select **Route only proxy traffic** while the VPN is disconnected.
-   With this on, only this app is included in Android's VPN. Other apps use their
-   normal network unless explicitly configured to use the proxy. With it off,
-   the profile's normal VPN routing and app selections apply.
-4. Connect your VPN profile and accept Android's VPN permission prompt.
+2. Open **Connection** and choose **VPN** for normal profile routing, or
+   **Proxy** to tunnel only traffic sent to this app’s local proxy ports.
+   VPN mode can also offer local ports. Disconnect before switching modes.
+3. Select your profile. For a fresh login on a username/password profile,
+   check **Ask for username and password on connect**. Leaving **Save password**
+   unchecked clears the previously saved password when you submit the dialog.
+4. Tap **Connect** and accept Android’s VPN permission prompt in either mode.
+   Enter credentials on your phone. If the connection fails, open the log and
+   look for the first error. Remove identifying information before sharing it.
 5. In a proxy-aware app on the **same phone**, configure:
 
 | Protocol | Address | Default port |
@@ -52,8 +55,8 @@ restrictions still apply.
 ## Check proxy-only routing on Android
 
 Use a full-tunnel profile with a different public IP from your normal connection.
-Enable **Route only proxy traffic** while disconnected, apply, then connect.
-The Local proxy tab should show **Running through your VPN**.
+Select **Proxy** while disconnected and tap **Connect**.
+The Connection tab should show **Running through your VPN**.
 With curl in Termux on the same phone, compare these three requests.
 
 ```sh
