@@ -44,6 +44,25 @@ public class LocalProxyControllerTest {
         return b;
     }
 
+    @Test public void authFailureSurvivesTeardownUntilNextAttempt() {
+        controller.onState(ConnectionStatus.LEVEL_AUTH_FAILED);
+        controller.onState(ConnectionStatus.LEVEL_NOTCONNECTED);
+        assertEquals("LEVEL_AUTH_FAILED", controller.snapshot().getString("level"));
+        controller.onState(ConnectionStatus.LEVEL_START);
+        assertEquals("LEVEL_START", controller.snapshot().getString("level"));
+    }
+
+    @Test public void switchFromProxyToVpnStopsProxyAndRestoresProfileRouting() {
+        Bundle config = settings();
+        config.putBoolean("proxyOnly", true);
+        controller.configure(config);
+        assertTrue(controller.isProxyOnly());
+        config.putBoolean("proxyOnly", false);
+        config.putBoolean("enabled", false);
+        assertEquals("disabled", controller.configure(config).getString("status"));
+        assertFalse(controller.isProxyOnly());
+    }
+
     @Test public void defaultsDoNotOpenListeners() {
         assertEquals("disabled", controller.snapshot().getString("status"));
         assertFalse(controller.isProxyOnly());

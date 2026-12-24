@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="proxy_tab">Local proxy</string>
-    <string name="proxy_heading">Your VPN, for your apps</string>
-    <string name="proxy_intro">Give apps on this phone a local SOCKS5 or HTTP proxy backed by your OpenVPN connection.</string>
-    <string name="proxy_enable">Enable local proxy</string>
-    <string name="proxy_only">Route only proxy traffic</string>
-    <string name="proxy_only_hint">When on, other apps keep their normal connection unless configured to use this proxy. When off, your VPN profile controls routing. Disconnect the VPN before changing this option.</string>
+    <string name="proxy_tab">Connection</string>
+    <string name="proxy_heading">Connection mode</string>
+    <string name="proxy_intro">Choose a mode and profile. Connect saves your choices and starts OpenVPN.</string>
+    <string name="proxy_enable">Also offer local proxy ports</string>
     <string name="proxy_socks">SOCKS5 · TCP</string>
     <string name="proxy_http">HTTP / HTTPS CONNECT</string>
     <string name="proxy_port_socks">SOCKS5 port</string>
     <string name="proxy_port_http">HTTP port</string>
-    <string name="proxy_apply">Apply settings</string>
-    <string name="proxy_stop">Stop proxy</string>
+    <string name="proxy_apply">Save settings</string>
     <string name="proxy_copy_socks">Copy SOCKS5</string>
     <string name="proxy_copy_http">Copy HTTP</string>
     <string name="proxy_copied">Proxy address copied.</string>
@@ -26,5 +23,17 @@
     <string name="proxy_saved">Proxy settings saved.</string>
     <string name="proxy_bad_port">Enter a port between 1024 and 65535.</string>
     <string name="proxy_service_unavailable">VPN service unavailable. Reopen this screen to retry.</string>
-    <string name="proxy_usage">1. Import an .ovpn file on the Profiles tab.\n2. Enable the proxy, choose your ports, and apply.\n3. Connect the VPN profile.\n4. In a proxy-aware app, use 127.0.0.1 and the selected port. For SOCKS5, enable proxy-side DNS.\n\nOnly this phone can reach these ports. Connections close when the VPN stops. Up to 32 TCP connections are supported; UDP and SOCKS5 authentication are not supported. Local apps can use the enabled ports without a password.</string>
+    <string name="proxy_usage">Both modes need Android VPN permission. Disconnect before switching modes. Local ports are available to all apps on this phone without a password. SOCKS5 supports TCP only. Use proxy-side DNS.</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">Proxy</string>
+    <string name="mode_vpn_help">Use the routes and per-app rules in your VPN profile.</string>
+    <string name="mode_proxy_help">Only apps configured to use the local proxy send traffic through OpenVPN. Other apps keep their normal connection.</string>
+    <string name="mode_connect">Connect</string>
+    <string name="mode_disconnect">Disconnect</string>
+    <string name="mode_import">Import a profile</string>
+    <string name="mode_idle">Disconnected</string>
+    <string name="mode_locked">Disconnect before switching modes.</string>
+    <string name="mode_auth_failed">Authentication failed. Check the username and password in your profile.</string>
+    <string name="mode_input">Check the VPN permission or sign-in prompt.</string>
+    <string name="ask_login">Ask for username and password on connect</string>
 </resources>

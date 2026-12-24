@@ -85,6 +85,8 @@ public class LaunchVPN extends Activity {
     private boolean mhideLog = false;
 
     private boolean mCmfixed = false;
+    public static final String EXTRA_ASK_LOGIN = "io.github.aydinfarro.openvpnproxy.ASK_LOGIN";
+    private boolean askLogin;
     private String mTransientAuthPW;
     private String mTransientCertOrPKCS12PW;
     private String mSelectedProfileReason;
@@ -159,6 +161,7 @@ public class LaunchVPN extends Activity {
             finish();
         } else {
             mSelectedProfile = profileToConnect;
+            askLogin = profileToConnect.isUserPWAuth() && intent.getBooleanExtra(EXTRA_ASK_LOGIN, false);
             mSelectedProfileReason = startReason;
             launchVPN();
         }
@@ -182,8 +185,8 @@ public class LaunchVPN extends Activity {
 
         if (type == R.string.password) {
             ((EditText) userpwlayout.findViewById(R.id.username)).setText(mSelectedProfile.mUsername);
-            ((EditText) userpwlayout.findViewById(R.id.password)).setText(mSelectedProfile.mPassword);
-            ((CheckBox) userpwlayout.findViewById(R.id.save_password)).setChecked(!TextUtils.isEmpty(mSelectedProfile.mPassword));
+            ((EditText) userpwlayout.findViewById(R.id.password)).setText(askLogin ? "" : mSelectedProfile.mPassword);
+            ((CheckBox) userpwlayout.findViewById(R.id.save_password)).setChecked(!askLogin && !TextUtils.isEmpty(mSelectedProfile.mPassword));
             ((CheckBox) userpwlayout.findViewById(R.id.show_password)).setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
@@ -203,6 +206,7 @@ public class LaunchVPN extends Activity {
                 (dialog1, which) -> {
 
                     if (type == R.string.password) {
+                        askLogin = false;
                         mSelectedProfile.mUsername = ((EditText) userpwlayout.findViewById(R.id.username)).getText().toString();
 
                         String pw = ((EditText) userpwlayout.findViewById(R.id.password)).getText().toString();
@@ -231,6 +235,7 @@ public class LaunchVPN extends Activity {
                     }
                 });
 
+        dialog.setOnCancelListener(ignored -> finish());
         dialog.create().show();
 
     }
@@ -242,6 +247,7 @@ public class LaunchVPN extends Activity {
         if (requestCode == START_VPN_PROFILE) {
             if (resultCode == Activity.RESULT_OK) {
                 int needpw = mSelectedProfile.needUserPWInput(mTransientCertOrPKCS12PW, mTransientAuthPW);
+                if (needpw == 0 && askLogin) needpw = R.string.password;
                 if (needpw != 0) {
                     VpnStatus.updateStateString("USER_VPN_PASSWORD", "", R.string.state_user_vpn_password,
                             ConnectionStatus.LEVEL_WAITING_FOR_USER_INPUT);

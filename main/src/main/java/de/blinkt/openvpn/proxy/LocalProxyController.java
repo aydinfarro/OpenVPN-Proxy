@@ -43,6 +43,7 @@ public final class LocalProxyController implements AutoCloseable {
         return false;
     }
     private boolean connected, closed;
+    private ConnectionStatus level = ConnectionStatus.LEVEL_NOTCONNECTED;
     private String error = "";
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
         @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { reconcile(); }
@@ -68,6 +69,8 @@ public final class LocalProxyController implements AutoCloseable {
     public synchronized boolean isProxyOnly() { return preferences.getBoolean("proxyOnly", false); }
 
     public synchronized void onState(ConnectionStatus state) {
+        if (state != ConnectionStatus.LEVEL_NOTCONNECTED || level != ConnectionStatus.LEVEL_AUTH_FAILED)
+            level = state;
         connected = state == ConnectionStatus.LEVEL_CONNECTED;
         reconcile();
     }
@@ -83,7 +86,7 @@ public final class LocalProxyController implements AutoCloseable {
             new ProxyConfig(socksPort, httpPort, 32, 300000);
             if (values.getBoolean("enabled") && !socks && !http) throw new IllegalArgumentException("Enable SOCKS5 or HTTP.");
             boolean proxyOnly = values.getBoolean("proxyOnly");
-            if (VpnStatus.isVPNActive() && proxyOnly != isProxyOnly()) throw new IllegalArgumentException("Disconnect the VPN before changing routing mode.");
+            if ((connected || VpnStatus.isVPNActive()) && proxyOnly != isProxyOnly()) throw new IllegalArgumentException("Disconnect the VPN before changing routing mode.");
             if (!preferences.edit()
                     .putBoolean("enabled", values.getBoolean("enabled"))
                     .putBoolean("socks", socks).putBoolean("http", http)
@@ -112,7 +115,8 @@ public final class LocalProxyController implements AutoCloseable {
         result.putBoolean("proxyOnly", isProxyOnly());
         result.putInt("socksPort", preferences.getInt("socksPort", 10808));
         result.putInt("httpPort", preferences.getInt("httpPort", 10809));
-        result.putBoolean("vpnActive", VpnStatus.isVPNActive());
+        result.putBoolean("vpnActive", VpnStatus.isVPNActive() || connected);
+        result.putString("level", level.name());
         result.putString("status", !result.getBoolean("enabled") ? "disabled" : !error.isEmpty() ? "error" : !connected ? "disconnected" : server != null && server.isRunning() ? "running" : "waiting");
         result.putString("error", error);
         if (server != null) {
