@@ -1,0 +1,180 @@
+package de.blinkt.openvpn.proxy;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.LinkProperties;
+import android.net.LinkAddress;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.os.Bundle;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+
+import de.blinkt.openvpn.core.ConnectionStatus;
+import de.blinkt.openvpn.core.VpnStatus;
+import io.github.aydinfarro.openvpnproxy.ProxyConfig;
+import io.github.aydinfarro.openvpnproxy.ProxyServer;
+
+/** Owned by OpenVPNService in its process; no background service or cross-process preferences. */
+public final class LocalProxyController implements AutoCloseable {
+    private final SharedPreferences preferences;
+    private final ConnectivityManager connectivity;
+    private ProxyServer server;
+    private Network boundNetwork;
+    private InetAddress tunnelAddress;
+
+    public synchronized void setTunnelAddress(String address) throws IOException {
+        stop();
+        tunnelAddress = InetAddress.getByName(address);
+        reconcile();
+    }
+
+    private boolean matchesTunnel(Network candidate) {
+        LinkProperties properties = connectivity.getLinkProperties(candidate);
+        if (properties == null || tunnelAddress == null) return false;
+        for (LinkAddress link : properties.getLinkAddresses()) {
+            if (tunnelAddress.equals(link.getAddress())) return true;
+        }
+        return false;
+    }
+    private boolean connected, closed;
+    private String error = "";
+    private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+        @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { reconcile(); }
+        @Override public void onAvailable(Network network) { reconcile(); }
+        @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) { reconcile(); }
+        @Override public void onLost(Network network) {
+            synchronized (LocalProxyController.this) {
+                if (network.equals(boundNetwork)) stop();
+                reconcile();
+            }
+        }
+    };
+
+    public LocalProxyController(Context context) {
+        preferences = context.getSharedPreferences("local_proxy", Context.MODE_PRIVATE);
+        connectivity = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkRequest request = new NetworkRequest.Builder()
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addTransportType(NetworkCapabilities.TRANSPORT_VPN).build();
+        connectivity.registerNetworkCallback(request, callback);
+    }
+
+    public synchronized boolean isProxyOnly() { return preferences.getBoolean("proxyOnly", false); }
+
+    public synchronized void onState(ConnectionStatus state) {
+        connected = state == ConnectionStatus.LEVEL_CONNECTED;
+        reconcile();
+    }
+
+    public synchronized Bundle configure(Bundle values) {
+        if (closed) return failure("VPN service is stopping. Try again.");
+        try {
+            boolean socks = values.getBoolean("socks", true), http = values.getBoolean("http", true);
+            int socksPort = values.getInt("socksPort", 10808), httpPort = values.getInt("httpPort", 10809);
+            if (socksPort < 1024 || socksPort > 65535 || httpPort < 1024 || httpPort > 65535)
+                throw new IllegalArgumentException("Ports must be between 1024 and 65535.");
+            // Validate disabled protocol ports too, so enabling them later cannot surprise the user.
+            new ProxyConfig(socksPort, httpPort, 32, 300000);
+            if (values.getBoolean("enabled") && !socks && !http) throw new IllegalArgumentException("Enable SOCKS5 or HTTP.");
+            boolean proxyOnly = values.getBoolean("proxyOnly");
+            if (VpnStatus.isVPNActive() && proxyOnly != isProxyOnly()) throw new IllegalArgumentException("Disconnect the VPN before changing routing mode.");
+            if (!preferences.edit()
+                    .putBoolean("enabled", values.getBoolean("enabled"))
+                    .putBoolean("socks", socks).putBoolean("http", http)
+                    .putBoolean("proxyOnly", proxyOnly)
+                    .putInt("socksPort", socksPort).putInt("httpPort", httpPort).commit()) {
+                return failure("Could not save proxy settings.");
+            }
+            error = "";
+            stop();
+            reconcile();
+            return snapshot();
+        } catch (IllegalArgumentException e) { return failure(e.getMessage()); }
+    }
+
+    private Bundle failure(String message) {
+        Bundle result = snapshot();
+        result.putString("validationError", message);
+        return result;
+    }
+
+    public synchronized Bundle snapshot() {
+        Bundle result = new Bundle();
+        result.putBoolean("enabled", preferences.getBoolean("enabled", false));
+        result.putBoolean("socks", preferences.getBoolean("socks", true));
+        result.putBoolean("http", preferences.getBoolean("http", true));
+        result.putBoolean("proxyOnly", isProxyOnly());
+        result.putInt("socksPort", preferences.getInt("socksPort", 10808));
+        result.putInt("httpPort", preferences.getInt("httpPort", 10809));
+        result.putBoolean("vpnActive", VpnStatus.isVPNActive());
+        result.putString("status", !result.getBoolean("enabled") ? "disabled" : !error.isEmpty() ? "error" : !connected ? "disconnected" : server != null && server.isRunning() ? "running" : "waiting");
+        result.putString("error", error);
+        if (server != null) {
+            result.putInt("connections", server.activeConnections());
+            result.putLong("uploaded", server.uploadedBytes());
+            result.putLong("downloaded", server.downloadedBytes());
+        }
+        return result;
+    }
+
+    private synchronized void reconcile() {
+        if (closed) return;
+        if (!connected || !preferences.getBoolean("enabled", false)) { stop(); return; }
+        Network vpn = null;
+        for (Network candidate : connectivity.getAllNetworks()) {
+            NetworkCapabilities caps = connectivity.getNetworkCapabilities(candidate);
+            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && matchesTunnel(candidate)) { vpn = candidate; break; }
+        }
+        if (vpn == null) { stop(); return; }
+        if (vpn.equals(boundNetwork) && server != null && server.isRunning()) return;
+        stop();
+        final Network selected = vpn;
+        try {
+            ProxyConfig config = new ProxyConfig(
+                    preferences.getBoolean("socks", true) ? preferences.getInt("socksPort", 10808) : 0,
+                    preferences.getBoolean("http", true) ? preferences.getInt("httpPort", 10809) : 0,
+                    32, 300000);
+            server = new ProxyServer(config, (host, port) -> connectViaVpn(selected, host, port));
+            boundNetwork = selected;
+            error = "";
+
+        } catch (IOException | IllegalArgumentException e) {
+            error = "Cannot open the local proxy ports. Check whether another app is using them, then apply settings again.";
+
+        }
+    }
+
+    private static Socket connectViaVpn(Network network, String host, int port) throws IOException {
+        IOException last = new IOException("No reachable VPN address");
+        // Both lookup and socket creation use the VPN's Network, never the default network.
+        for (InetAddress address : network.getAllByName(host)) {
+            if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isMulticastAddress()) continue;
+            Socket socket = network.getSocketFactory().createSocket();
+            try {
+                socket.connect(new InetSocketAddress(address, port), 10000);
+                return socket;
+            } catch (IOException e) {
+                last = e;
+                try { socket.close(); } catch (IOException ignored) { }
+            }
+        }
+        throw last;
+    }
+
+    private void stop() {
+        if (server != null) { server.close(); server = null; }
+        boundNetwork = null;
+    }
+
+    @Override public synchronized void close() {
+        closed = true;
+        stop();
+        connectivity.unregisterNetworkCallback(callback);
+    }
+}

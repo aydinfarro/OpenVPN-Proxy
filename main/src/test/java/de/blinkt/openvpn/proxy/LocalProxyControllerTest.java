@@ -1,0 +1,123 @@
+package de.blinkt.openvpn.proxy;
+
+import android.app.Application;
+import android.content.Context;
+import android.os.Bundle;
+import android.net.*;
+import java.net.*;
+import org.robolectric.shadows.*;
+import static org.robolectric.Shadows.shadowOf;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import de.blinkt.openvpn.core.ConnectionStatus;
+import de.blinkt.openvpn.core.VpnStatus;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class LocalProxyControllerTest {
+    private Context context;
+    private LocalProxyController controller;
+
+    @Before public void setup() {
+        context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("local_proxy", Context.MODE_PRIVATE).edit().clear().commit();
+        VpnStatus.updateStateString("NOPROCESS", "", 0, ConnectionStatus.LEVEL_NOTCONNECTED);
+        controller = new LocalProxyController(context);
+    }
+
+    @After public void cleanup() {
+        controller.close();
+        VpnStatus.updateStateString("NOPROCESS", "", 0, ConnectionStatus.LEVEL_NOTCONNECTED);
+    }
+
+    private Bundle settings() {
+        Bundle b = new Bundle();
+        b.putBoolean("enabled", true);
+        b.putBoolean("socks", true);
+        b.putBoolean("http", true);
+        b.putInt("socksPort", 10808);
+        b.putInt("httpPort", 10809);
+        return b;
+    }
+
+    @Test public void defaultsDoNotOpenListeners() {
+        assertEquals("disabled", controller.snapshot().getString("status"));
+        assertFalse(controller.isProxyOnly());
+    }
+
+    @Test public void enabledProxyWaitsForVpnAndItsNetwork() {
+        assertEquals("disconnected", controller.configure(settings()).getString("status"));
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        assertEquals("waiting", controller.snapshot().getString("status"));
+        controller.onState(ConnectionStatus.LEVEL_NOTCONNECTED);
+        assertEquals("disconnected", controller.snapshot().getString("status"));
+    }
+
+    @Test public void settingsSurviveControllerRecreation() {
+        Bundle b = settings(); b.putBoolean("proxyOnly", true); b.putInt("socksPort", 11080);
+        assertNull(controller.configure(b).getString("validationError"));
+        controller.close();
+        controller = new LocalProxyController(context);
+        assertTrue(controller.isProxyOnly());
+        assertEquals(11080, controller.snapshot().getInt("socksPort"));
+        assertEquals("disconnected", controller.snapshot().getString("status"));
+    }
+
+    @Test public void invalidSettingsAreRejectedWithoutOverwritingStoredValues() {
+        controller.configure(settings());
+        Bundle invalid = settings(); invalid.putInt("socksPort", 0);
+        assertNotNull(controller.configure(invalid).getString("validationError"));
+        assertEquals(10808, controller.snapshot().getInt("socksPort"));
+        invalid = settings(); invalid.putInt("socksPort", 10809);
+        assertNotNull(controller.configure(invalid).getString("validationError"));
+        invalid = settings(); invalid.putBoolean("socks", false); invalid.putBoolean("http", false);
+        assertNotNull(controller.configure(invalid).getString("validationError"));
+    }
+
+    @Test public void routingModeCannotChangeDuringVpnSession() {
+        controller.configure(settings());
+        VpnStatus.updateStateString("CONNECTED", "", 0, ConnectionStatus.LEVEL_CONNECTED);
+        Bundle changed = settings(); changed.putBoolean("proxyOnly", true);
+        assertNotNull(controller.configure(changed).getString("validationError"));
+        assertFalse(controller.isProxyOnly());
+        Bundle disabled = settings(); disabled.putBoolean("enabled", false);
+        assertEquals("disabled", controller.configure(disabled).getString("status"));
+    }
+
+    @Test public void listenerRequiresMatchingTunnelAndClosesOnPause() throws Exception {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        ShadowConnectivityManager cm = shadowOf(manager);
+        Network vpn = ShadowNetwork.newInstance(188);
+        NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+        shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_VPN);
+        cm.addNetwork(vpn, manager.getActiveNetworkInfo());
+        cm.setNetworkCapabilities(vpn, caps);
+        LinkProperties properties = new LinkProperties();
+        LinkAddress address = LinkAddress.class.getConstructor(InetAddress.class, int.class).newInstance(InetAddress.getByName("10.8.0.2"), 24);
+        LinkProperties.class.getMethod("addLinkAddress", LinkAddress.class).invoke(properties, address);
+        cm.setLinkProperties(vpn, properties);
+        Bundle config = settings();
+        config.putBoolean("http", false);
+        try (ServerSocket free = new ServerSocket(0)) {
+            config.putInt("socksPort", free.getLocalPort());
+        }
+        controller.configure(config);
+        controller.setTunnelAddress("10.8.0.3");
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        assertEquals("waiting", controller.snapshot().getString("status"));
+        controller.setTunnelAddress("10.8.0.2");
+        assertEquals("running", controller.snapshot().getString("status"));
+        try (Socket client = new Socket("127.0.0.1", config.getInt("socksPort"))) {
+            client.setSoTimeout(3000);
+            client.getOutputStream().write(new byte[]{5, 1, 0});
+            assertEquals(5, client.getInputStream().read());
+            assertEquals(0, client.getInputStream().read());
+            controller.onState(ConnectionStatus.LEVEL_VPNPAUSED);
+            assertEquals(-1, client.getInputStream().read());
+        }
+    }
+}

@@ -1,0 +1,36 @@
+name: Android build and tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Install SWIG
+        run: pipx install swig==4.3.1
+      - name: Prepare SDK
+        run: ./scripts/setup-android.sh
+      - name: Test
+        run: ./gradlew :proxy-core:test :main:testUiOvpn23DebugUnitTest --console=plain
+      - name: Build universal debug APK
+        run: ./gradlew :main:assembleUiOvpn23Debug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenVPN-Proxy-debug
+          path: main/build/outputs/apk/**/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            proxy-core/build/reports/tests/
+            main/build/reports/tests/

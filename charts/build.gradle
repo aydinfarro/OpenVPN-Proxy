@@ -1,0 +1,8 @@
+plugins { id 'com.android.library' }
+android {
+    namespace 'com.github.mikephil.charting'
+    compileSdk 37
+    defaultConfig { minSdk 24 }
+    sourceSets { main { java.srcDirs = ['../external/MPAndroidChart/MPChartLib/src/main/java'] } }
+}
+dependencies { implementation 'androidx.annotation:annotation:1.10.0' }
