@@ -22,7 +22,10 @@ jobs:
       - name: Install SWIG
         run: pipx install swig==4.3.1
       - name: Prepare SDK
-        run: ./scripts/setup-android.sh
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$HOME/.local/bin:$PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ./scripts/setup-android.sh
       - name: Test
         run: ./gradlew :proxy-core:test :main:testUiOvpn23DebugUnitTest --console=plain
       - name: Build universal debug APK
