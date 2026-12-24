@@ -1,56 +1,101 @@
-<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/home_canvas" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/proxy_heading" android:textAppearance="?android:attr/textAppearanceLarge" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="@string/proxy_intro" />
-        <RadioGroup android:id="@+id/mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp" android:checkedButton="@id/mode_vpn">
-            <RadioButton android:id="@+id/mode_vpn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="@string/mode_vpn" />
-            <RadioButton android:id="@+id/proxy_only" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="@string/mode_proxy" />
+        android:orientation="vertical" android:gravity="center_horizontal"
+        android:paddingTop="12dp" android:paddingBottom="32dp"
+        android:paddingStart="20dp" android:paddingEnd="20dp">
+
+        <ImageView android:id="@+id/home_shield" android:layout_width="104dp" android:layout_height="104dp"
+            android:src="@drawable/home_idle" android:importantForAccessibility="no"/>
+        <TextView android:id="@+id/tunnel_status" style="@style/HomeRow"
+            android:gravity="center" android:textSize="26sp" android:textStyle="bold"
+            android:letterSpacing="-0.025" android:accessibilityLiveRegion="polite"
+            android:text="@string/mode_idle" />
+        <TextView android:id="@+id/import_help" style="@style/HomeHint" android:gravity="center"
+            android:text="@string/home_import_help" android:visibility="gone" />
+
+        <RadioGroup android:id="@+id/mode" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal"
+            android:background="@drawable/home_track" android:layout_marginTop="16dp"
+            android:padding="3dp" android:checkedButton="@+id/mode_vpn">
+            <RadioButton android:id="@+id/mode_vpn" style="@style/HomeChoice" android:text="@string/mode_vpn" />
+            <RadioButton android:id="@+id/proxy_only" style="@style/HomeChoice" android:text="@string/mode_proxy" />
         </RadioGroup>
-        <TextView android:id="@+id/mode_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_vpn_help" />
-        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_enabled" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/proxy_enable" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/vpn_list_title" android:labelFor="@id/profile_picker" />
-        <Spinner android:id="@+id/profile_picker" android:layout_width="match_parent" android:layout_height="52dp" />
-        <CheckBox android:id="@+id/ask_login" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:visibility="gone" android:text="@string/ask_login" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/tunnel_action" android:layout_width="match_parent" android:layout_height="wrap_content" android:enabled="false" android:text="@string/mode_connect"/>
-        <TextView android:id="@+id/tunnel_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" android:accessibilityLiveRegion="polite" />
-        <Button android:id="@+id/open_log" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/show_log_window" style="?android:attr/borderlessButtonStyle" />
-        <com.google.android.material.card.MaterialCardView android:id="@+id/proxy_card" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" app:cardCornerRadius="16dp" app:cardElevation="0dp" app:strokeWidth="1dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="20dp" android:orientation="vertical">
-                <TextView android:id="@+id/proxy_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/proxy_disabled" android:textAppearance="?android:attr/textAppearanceMedium" android:textStyle="bold" android:accessibilityLiveRegion="polite" />
-                <TextView android:id="@+id/proxy_details" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:fontFamily="monospace" android:textIsSelectable="true" />
-                <TextView android:id="@+id/proxy_traffic" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <com.google.android.material.button.MaterialButton android:id="@+id/proxy_copy_socks" style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/proxy_copy_socks" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/proxy_copy_http" style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/proxy_copy_http" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <LinearLayout android:id="@+id/proxy_options" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_socks" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginTop="16dp" android:text="@string/proxy_socks" />
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/proxy_port_socks">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_socks_port" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10808" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_http" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginTop="12dp" android:text="@string/proxy_http" />
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/proxy_port_http">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_http_port" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10809" />
-        </com.google.android.material.textfield.TextInputLayout>
+        <TextView android:id="@+id/mode_help" style="@style/HomeHint" android:gravity="center"
+            android:layout_marginTop="10dp" android:text="@string/mode_vpn_help" />
+
+        <LinearLayout android:id="@+id/profile_group" style="@style/HomeGroup" android:paddingTop="12dp">
+            <TextView style="@style/HomeHint" android:text="@string/home_profile" android:labelFor="@+id/profile_picker" />
+            <Spinner android:id="@+id/profile_picker" android:layout_width="match_parent"
+                android:layout_height="52dp" android:spinnerMode="dialog" android:prompt="@string/home_profile" />
         </LinearLayout>
-        <com.google.android.material.button.MaterialButton android:id="@+id/proxy_apply" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:enabled="false" android:text="@string/proxy_apply" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/proxy_usage" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/tunnel_action"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:minHeight="64dp" android:letterSpacing="0" android:textAllCaps="false" android:textSize="18sp"
+            android:enabled="false" android:textColor="@android:color/white" android:text="@string/mode_connect"
+            app:cornerRadius="16dp" app:elevation="0dp" app:backgroundTint="@color/home_start" />
+
+        <LinearLayout android:id="@+id/proxy_card" style="@style/HomeGroup" android:visibility="gone"
+            android:paddingTop="14dp" android:paddingBottom="4dp">
+            <TextView android:id="@+id/proxy_status" style="@style/HomeRow"
+                android:minHeight="0dp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/proxy_guidance" style="@style/HomeHint"
+                android:text="@string/home_ports" android:layout_marginTop="4dp" />
+            <TextView android:id="@+id/proxy_details" style="@style/HomeRow"
+                android:fontFamily="monospace" android:textSize="15sp" android:textIsSelectable="true"
+                android:layout_marginTop="8dp" android:lineSpacingExtra="4dp" />
+            <TextView android:id="@+id/proxy_traffic" style="@style/HomeHint" android:layout_marginTop="6dp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.google.android.material.button.MaterialButton android:id="@+id/proxy_copy_socks"
+                    style="@style/HomeLink" android:layout_width="0dp" android:layout_weight="1" android:text="@string/proxy_copy_socks" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/proxy_copy_http"
+                    style="@style/HomeLink" android:layout_width="0dp" android:layout_weight="1" android:text="@string/proxy_copy_http" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/options_group" style="@style/HomeGroup">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <Button android:id="@+id/expand_options" style="@style/HomeRow"
+                    android:background="?attr/selectableItemBackground" android:gravity="start|center_vertical"
+                    android:paddingEnd="32dp" android:paddingStart="0dp"
+                    android:letterSpacing="0" android:textAllCaps="false" android:text="@string/home_options" />
+                <ImageView android:id="@+id/options_arrow" android:layout_width="24dp" android:layout_height="24dp"
+                    android:layout_gravity="end|center_vertical" android:importantForAccessibility="no"
+                    android:src="@drawable/home_down" />
+            </FrameLayout>
+            <LinearLayout android:id="@+id/advanced_controls" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <CheckBox android:id="@+id/ask_login" style="@style/HomeRow" android:visibility="gone"
+                    android:text="@string/ask_login" />
+                <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_enabled"
+                    style="@style/HomeRow" android:text="@string/proxy_enable" />
+                <LinearLayout android:id="@+id/proxy_options" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical">
+                    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_socks"
+                        style="@style/HomeRow" android:text="@string/proxy_socks" />
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:hint="@string/proxy_port_socks">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_socks_port"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10808" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_http"
+                        style="@style/HomeRow" android:text="@string/proxy_http" />
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:hint="@string/proxy_port_http">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_http_port"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10809" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <TextView style="@style/HomeHint" android:layout_marginTop="12dp" android:text="@string/proxy_usage" />
+                </LinearLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/proxy_apply"
+                    style="@style/HomeLink" android:enabled="false" android:text="@string/proxy_apply" />
+            </LinearLayout>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/open_log" style="@style/HomeLink"
+            android:layout_marginTop="6dp" android:text="@string/home_log" />
     </LinearLayout>
 </ScrollView>

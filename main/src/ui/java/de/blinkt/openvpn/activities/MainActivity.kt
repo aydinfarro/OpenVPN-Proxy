@@ -5,6 +5,8 @@
 package de.blinkt.openvpn.activities
 
 import android.content.Intent
+import android.content.res.Configuration
+import androidx.core.view.WindowCompat
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
@@ -24,9 +26,18 @@ class MainActivity : BaseActivity() {
     private lateinit var mPagerAdapter: ScreenSlidePagerAdapter
 
 
+    private var phone = false
     override fun onCreate(savedInstanceState: Bundle?) {
+        val minimalUi = GlobalPreferences.getMinimalUi()
+        phone = !minimalUi && !isAndroidTV
+        if (phone) setTheme(R.style.HomeTheme)
         super.onCreate(savedInstanceState)
-        val view = layoutInflater.inflate(R.layout.main_activity, null)
+        val view = layoutInflater.inflate(if (phone) R.layout.phone_home else R.layout.main_activity, null)
+        if (phone) {
+            setSupportActionBar(view.findViewById(R.id.home_toolbar))
+            val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+        }
 
         // Instantiate a ViewPager and a PagerAdapter.
         mPager = view.findViewById(R.id.pager)
@@ -37,29 +48,37 @@ class MainActivity : BaseActivity() {
         /* Toolbar and slider should have the same elevation */
         disableToolbarElevation()
 
-        val minimalUi = GlobalPreferences.getMinimalUi();
-        if (isAndroidTV || minimalUi) {
-            mPagerAdapter.addTab(R.string.minimal_ui, MinimalUI::class.java)
-        }
-        if (!minimalUi) {
-
+        if (phone) {
+            mPagerAdapter.addTab(R.string.home_connect, LocalProxyFragment::class.java)
             mPagerAdapter.addTab(R.string.vpn_list_title, VPNProfileList::class.java)
-            mPagerAdapter.addTab(R.string.graph, GraphFragment::class.java)
-            mPagerAdapter.addTab(R.string.proxy_tab, LocalProxyFragment::class.java)
+            mPagerAdapter.addTab(R.string.home_activity, GraphFragment::class.java)
             mPagerAdapter.addTab(R.string.generalsettings, GeneralSettings::class.java)
-            mPagerAdapter.addTab(R.string.faq, FaqFragment::class.java)
-            if (SendDumpFragment.getLatestDump(this) != null) {
-                mPagerAdapter.addTab(R.string.crashdump, SendDumpFragment::class.java)
+            mPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageSelected(position: Int) {
+                    supportActionBar?.title = if (position == 0) getString(R.string.home_brand)
+                        else mPagerAdapter.getPageTitle(position)
+                }
+            })
+        } else {
+            mPagerAdapter.addTab(R.string.minimal_ui, MinimalUI::class.java)
+            if (!minimalUi) {
+                mPagerAdapter.addTab(R.string.vpn_list_title, VPNProfileList::class.java)
+                mPagerAdapter.addTab(R.string.graph, GraphFragment::class.java)
+                mPagerAdapter.addTab(R.string.proxy_tab, LocalProxyFragment::class.java)
+                mPagerAdapter.addTab(R.string.generalsettings, GeneralSettings::class.java)
+                mPagerAdapter.addTab(R.string.faq, FaqFragment::class.java)
+                if (SendDumpFragment.getLatestDump(this) != null)
+                    mPagerAdapter.addTab(R.string.crashdump, SendDumpFragment::class.java)
             }
-
-        }
-        if (isAndroidTV || minimalUi)
             mPagerAdapter.addTab(R.string.openvpn_log, LogFragment::class.java)
-
-        mPagerAdapter.addTab(R.string.about, AboutFragment::class.java)
+            mPagerAdapter.addTab(R.string.about, AboutFragment::class.java)
+        }
         mPager.setAdapter(mPagerAdapter)
 
-        TabLayoutMediator(tablayout, mPager) { tab, position ->
+        val icons = intArrayOf(R.drawable.home_connect, R.drawable.home_profiles,
+            R.drawable.home_activity, R.drawable.home_settings)
+        TabLayoutMediator(tablayout, mPager, true, false) { tab, position ->
+            if (phone) tab.setIcon(icons[position])
             tab.text = mPagerAdapter.getPageTitle(position)
         }.attach()
 
@@ -83,10 +102,10 @@ class MainActivity : BaseActivity() {
             }
             val page = intent.getStringExtra("PAGE")
             if ("graph" == page) {
-                mPager.currentItem = 1
+                mPager.currentItem = if (phone || !GlobalPreferences.getMinimalUi()) 2 else 1
             }
             if ("proxy" == page && !GlobalPreferences.getMinimalUi() && !isAndroidTV) {
-                mPager.currentItem = 2
+                mPager.currentItem = 0
             }
             setIntent(null)
         }
@@ -116,13 +135,32 @@ class MainActivity : BaseActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         if (!GlobalPreferences.getMinimalUi())
             menuInflater.inflate(R.menu.main_menu, menu)
+        if (phone) {
+            menu.findItem(R.id.show_log)?.setIcon(R.drawable.home_log)
+            menu.add(0, R.string.faq, 0, R.string.faq)
+            menu.add(0, R.string.about, 0, R.string.about)
+            if (SendDumpFragment.getLatestDump(this) != null)
+                menu.add(0, R.string.crashdump, 0, R.string.crashdump)
+        }
         return super.onCreateOptionsMenu(menu)
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val result = super.onPrepareOptionsMenu(menu)
+        if (phone) for (index in 0 until menu.size())
+            menu.getItem(index).icon?.mutate()?.setTint(getColor(R.color.home_blue))
+        return result
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId in listOf(R.string.faq, R.string.about, R.string.crashdump)) {
+            startActivity(Intent(this, InformationActivity::class.java).putExtra("section", item.itemId))
+            return true
+        }
         if (item.itemId == R.id.show_log) {
             val showLog = Intent(this, LogWindow::class.java)
             startActivity(showLog)
+            return true
         }
         return super.onOptionsItemSelected(item)
     }

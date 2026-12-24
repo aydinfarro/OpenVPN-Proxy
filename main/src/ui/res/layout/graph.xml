@@ -6,7 +6,10 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:paddingHorizontal="16dp"
+    android:paddingStart="16dp" android:paddingEnd="16dp"
+    android:paddingBottom="8dp">
 
 
     <TextView
@@ -21,11 +24,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_above="@id/speedStatus"
+        android:minHeight="48dp"
         android:text="@string/use_logarithmic_scale" />
 
     <ListView
         android:id="@+id/graph_listview"
         android:layout_above="@id/useLogScale"
+        android:paddingTop="12dp" android:clipToPadding="false"
+        android:divider="@android:color/transparent" android:dividerHeight="14dp"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 

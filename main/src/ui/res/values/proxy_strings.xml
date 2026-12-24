@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_brand">OpenVPN Proxy</string>
+    <string name="home_connect">Connect</string>
+    <string name="home_activity">Activity</string>
+    <string name="home_options">Connection options</string>
+    <string name="home_close_options">Hide connection options</string>
+    <string name="home_profile">Server profile</string>
+    <string name="home_start">Add your first profile</string>
+    <string name="home_import_help">Choose the .ovpn file from your VPN provider to get started.</string>
+    <string name="home_ports">Use these addresses in apps on this phone.</string>
+    <string name="home_log">Connection log</string>
     <string name="proxy_tab">Connection</string>
     <string name="proxy_heading">Connection mode</string>
     <string name="proxy_intro">Choose a mode and profile. Connect saves your choices and starts OpenVPN.</string>
-    <string name="proxy_enable">Also offer local proxy ports</string>
+    <string name="proxy_enable">Enable a local proxy too</string>
     <string name="proxy_socks">SOCKS5 · TCP</string>
     <string name="proxy_http">HTTP / HTTPS CONNECT</string>
     <string name="proxy_port_socks">SOCKS5 port</string>
@@ -13,9 +23,9 @@
     <string name="proxy_copy_http">Copy HTTP</string>
     <string name="proxy_copied">Proxy address copied.</string>
     <string name="proxy_disabled">Proxy is off</string>
-    <string name="proxy_disconnected">Ready · connect a profile</string>
+    <string name="proxy_disconnected">Local proxy addresses</string>
     <string name="proxy_waiting">Waiting for the tunnel</string>
-    <string name="proxy_running">Running through OpenVPN</string>
+    <string name="proxy_running">Local proxy is running</string>
     <string name="proxy_error">Proxy could not start</string>
     <string name="proxy_off">Off</string>
     <string name="proxy_endpoints">SOCKS5  %1$s\nHTTP    %2$s</string>
@@ -23,17 +33,17 @@
     <string name="proxy_saved">Proxy settings saved.</string>
     <string name="proxy_bad_port">Enter a port between 1024 and 65535.</string>
     <string name="proxy_service_unavailable">VPN service unavailable. Reopen this screen to retry.</string>
-    <string name="proxy_usage">Only VPN mode needs Android VPN permission. Disconnect before switching modes. Local ports are available to all apps on this phone without a password. SOCKS5 supports TCP only. Use proxy-side DNS.</string>
+    <string name="proxy_usage">Any app on this phone can use these ports without a password. For SOCKS5, choose remote DNS in the app you use. Only TCP is supported.</string>
     <string name="mode_vpn">VPN</string>
     <string name="mode_proxy">Proxy</string>
-    <string name="mode_vpn_help">Use the routes and per-app rules in your VPN profile.</string>
-    <string name="mode_proxy_help">No Android VPN is created. Only traffic sent to the local ports goes through OpenVPN.</string>
+    <string name="mode_vpn_help">Use Android VPN for the apps and routes in your profile.</string>
+    <string name="mode_proxy_help">Only apps you set up with the local proxy use OpenVPN.</string>
     <string name="mode_connect">Connect</string>
     <string name="mode_disconnect">Disconnect</string>
-    <string name="mode_import">Import a profile</string>
+    <string name="mode_import">Import .ovpn file</string>
     <string name="mode_idle">Disconnected</string>
     <string name="mode_locked">Disconnect before switching modes.</string>
     <string name="mode_auth_failed">Authentication failed. Check the username and password in your profile.</string>
     <string name="mode_input">Check the VPN permission or sign-in prompt.</string>
-    <string name="ask_login">Ask for username and password on connect</string>
+    <string name="ask_login">Ask for login each time</string>
 </resources>

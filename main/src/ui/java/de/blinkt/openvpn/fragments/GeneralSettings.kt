@@ -34,6 +34,29 @@ class GeneralSettings : PreferenceFragmentCompat(), Preference.OnPreferenceClick
     private lateinit var mExtapp: ExternalAppDatabase
     private lateinit var mAlwaysOnVPN: ListPreference
 
+    override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val inset = (resources.displayMetrics.density * 12).toInt()
+        listView.setPadding(inset, inset, inset, inset)
+        listView.clipToPadding = false
+        setDivider(null)
+        listView.addOnChildAttachStateChangeListener(object :
+            androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(child: android.view.View) {
+                val category = child.findViewById<android.view.View>(android.R.id.widget_frame) == null
+                if (!category) {
+                    child.setBackgroundResource(R.drawable.home_group)
+                    child.foreground = requireContext().obtainStyledAttributes(
+                        intArrayOf(android.R.attr.selectableItemBackground)
+                    ).let { attrs -> try { attrs.getDrawable(0) } finally { attrs.recycle() } }
+                    (child.layoutParams as android.view.ViewGroup.MarginLayoutParams).bottomMargin = inset / 2
+                }
+            }
+
+            override fun onChildViewDetachedFromWindow(child: android.view.View) = Unit
+        })
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.general_settings)

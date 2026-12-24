@@ -7,7 +7,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     xmlns:tools="http://schemas.android.com/tools"
-    android:padding="8dp">
+    android:padding="12dp" android:background="@drawable/home_group">
 
     <TextView
         android:id="@+id/tvName"
@@ -19,7 +19,7 @@
         android:layout_marginLeft="4dp"
         android:layout_marginStart="4dp"
         tools:text="Medium Text"
-        android:textSize="16sp" />
+        android:textSize="17sp" android:textColor="@color/home_ink" android:fontFamily="sans-serif-medium" />
 
     <com.github.mikephil.charting.charts.LineChart
         android:layout_below="@id/tvName"

@@ -87,9 +87,9 @@ public class GraphFragment extends Fragment implements VpnStatus.ByteCountListen
         mChartAdapter = new ChartDataAdapter(getActivity(), charts);
         mListView.setAdapter(mChartAdapter);
 
-        mColourIn = getActivity().getResources().getColor(R.color.dataIn);
-        mColourOut = getActivity().getResources().getColor(R.color.dataOut);
-        mColourPoint = getActivity().getResources().getColor(android.R.color.black);
+        mColourIn = getActivity().getResources().getColor(R.color.home_blue);
+        mColourOut = getActivity().getResources().getColor(R.color.home_success);
+        mColourPoint = getActivity().getResources().getColor(R.color.home_ink);
 
         int currentNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         switch (currentNightMode) {

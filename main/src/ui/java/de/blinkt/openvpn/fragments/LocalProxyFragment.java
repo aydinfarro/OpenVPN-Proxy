@@ -14,6 +14,7 @@ import de.blinkt.openvpn.activities.DisconnectVPN;
 import de.blinkt.openvpn.activities.LogWindow;
 import de.blinkt.openvpn.activities.ConfigConverter;
 import de.blinkt.openvpn.core.ProfileManager;
+import de.blinkt.openvpn.core.VpnStatus;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import java.util.ArrayList;
@@ -31,6 +32,30 @@ public class LocalProxyFragment extends Fragment {
     private Button action;
     private CheckBox askLogin;
     private TextView tunnel;
+    private boolean expanded;
+
+    private void expandOptions(View root, boolean show) {
+        expanded = show;
+        root.findViewById(R.id.advanced_controls).setVisibility(show ? View.VISIBLE : View.GONE);
+        Button toggle = root.findViewById(R.id.expand_options);
+        toggle.setText(show ? R.string.home_close_options : R.string.home_options);
+        ((ImageView) root.findViewById(R.id.options_arrow)).setImageResource(
+                show ? R.drawable.home_up : R.drawable.home_down);
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("expanded", expanded);
+    }
+
+    private void unavailable() {
+        latest = null;
+        tunnel.setText(R.string.proxy_service_unavailable);
+        apply.setEnabled(false);
+        action.setEnabled(false);
+        requireView().findViewById(R.id.proxy_card).setVisibility(View.GONE);
+        ((ImageView)requireView().findViewById(R.id.home_shield)).setImageResource(R.drawable.home_idle);
+    }
     private final ActivityResultLauncher<String[]> importer = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri != null) startActivity(new Intent(requireContext(), ConfigConverter.class)
@@ -46,11 +71,12 @@ public class LocalProxyFragment extends Fragment {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             service = IOpenVPNServiceInternal.Stub.asInterface(binder);
             refresh(true);
-            handler.post(poll);
+            handler.removeCallbacks(poll);
+            handler.postDelayed(poll, 1000);
         }
         @Override public void onServiceDisconnected(ComponentName name) {
             service = null;
-            if (getView() != null) { status.setText(R.string.proxy_service_unavailable); apply.setEnabled(false); action.setEnabled(false); }
+            if (getView() != null) unavailable();
         }
     };
     private final Runnable poll = new Runnable() {
@@ -63,6 +89,8 @@ public class LocalProxyFragment extends Fragment {
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle state) {
         View view = inflater.inflate(R.layout.local_proxy, container, false);
+        expandOptions(view, state == null ? expanded : state.getBoolean("expanded"));
+        view.findViewById(R.id.expand_options).setOnClickListener(v -> expandOptions(view, !expanded));
         enabled = view.findViewById(R.id.proxy_enabled);
         socks = view.findViewById(R.id.proxy_socks);
         http = view.findViewById(R.id.proxy_http);
@@ -72,6 +100,8 @@ public class LocalProxyFragment extends Fragment {
         profiles.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View row, int index, long id) {
                 VpnProfile profile = (VpnProfile) parent.getItemAtPosition(index);
+                askLogin.setChecked(requireContext().getSharedPreferences("connection_ui", 0)
+                        .getBoolean("ask_" + profile.getUUIDString(), false));
                 askLogin.setVisibility(profile.isUserPWAuth() ? View.VISIBLE : View.GONE);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { askLogin.setVisibility(View.GONE); }
@@ -105,9 +135,16 @@ public class LocalProxyFragment extends Fragment {
     private boolean proxyOnly() { return mode.getCheckedRadioButtonId() == R.id.proxy_only; }
 
     private void updateOptions(View view) {
+        boolean ports = proxyOnly() || enabled.isChecked();
+        if (latest != null) {
+            boolean running = latest.getBoolean("vpnActive");
+            view.findViewById(R.id.proxy_card).setVisibility(latest.getBoolean("enabled")
+                    && (running || profiles.getCount() > 0 && ports) ? View.VISIBLE : View.GONE);
+            ((TextView)view.findViewById(R.id.mode_help)).setText(running ? getString(R.string.mode_locked)
+                    : getString(proxyOnly() ? R.string.mode_proxy_help : R.string.mode_vpn_help));
+        }
         enabled.setVisibility(proxyOnly() ? View.GONE : View.VISIBLE);
-        ((TextView)view.findViewById(R.id.mode_help)).setText(proxyOnly() ? R.string.mode_proxy_help : R.string.mode_vpn_help);
-        view.findViewById(R.id.proxy_options).setVisibility(proxyOnly() || enabled.isChecked() ? View.VISIBLE : View.GONE);
+        view.findViewById(R.id.proxy_options).setVisibility(ports ? View.VISIBLE : View.GONE);
     }
 
     @Override public void onResume() {
@@ -115,8 +152,10 @@ public class LocalProxyFragment extends Fragment {
         ArrayList<VpnProfile> items = new ArrayList<>(ProfileManager.getInstance(requireContext()).getProfiles());
         items.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         String id = requireContext().getSharedPreferences("connection_ui", 0).getString("profile", "");
-        ArrayAdapter<VpnProfile> adapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item, items);
+        ArrayAdapter<VpnProfile> adapter = new ArrayAdapter<>(requireContext(), R.layout.home_profile, items);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        VpnProfile selected = (VpnProfile) profiles.getSelectedItem();
+        if (selected != null) id = selected.getUUIDString();
         profiles.setAdapter(adapter);
         for (int i = 0; i < items.size(); i++)
             if (id.equals(items.get(i).getUUIDString())) profiles.setSelection(i);
@@ -127,7 +166,7 @@ public class LocalProxyFragment extends Fragment {
         super.onStart();
         Intent intent = new Intent(requireContext(), OpenVPNService.class).setAction(OpenVPNService.START_SERVICE);
         bound = requireContext().bindService(intent, connection, Context.BIND_AUTO_CREATE);
-        if (!bound) status.setText(R.string.proxy_service_unavailable);
+        if (!bound) unavailable();
     }
 
     @Override public void onStop() {
@@ -141,7 +180,7 @@ public class LocalProxyFragment extends Fragment {
     private void refresh(boolean form) {
         if (service == null || getView() == null) return;
         try { render(service.getLocalProxyStatus(), form); }
-        catch (RemoteException e) { status.setText(R.string.proxy_service_unavailable); }
+        catch (RemoteException e) { unavailable(); }
     }
 
     private void render(Bundle result, boolean form) {
@@ -158,11 +197,21 @@ public class LocalProxyFragment extends Fragment {
         boolean active = result.getBoolean("vpnActive");
         for (int i = 0; i < mode.getChildCount(); i++) mode.getChildAt(i).setEnabled(!active);
         profiles.setEnabled(!active);
+        // Connections can also start from Profiles, shortcuts or Android itself.
+        String activeId = VpnStatus.getLastConnectedVPNProfile();
+        if (active && activeId != null) {
+            for (int i = 0; i < profiles.getCount(); i++) {
+                VpnProfile item = (VpnProfile) profiles.getItemAtPosition(i);
+                if (activeId.equals(item.getUUIDString()) && profiles.getSelectedItemPosition() != i)
+                    profiles.setSelection(i);
+            }
+        }
         askLogin.setEnabled(!active);
         if (active && proxyOnly() != result.getBoolean("proxyOnly"))
             mode.check(result.getBoolean("proxyOnly") ? R.id.proxy_only : R.id.mode_vpn);
         action.setEnabled(true);
-        action.setText(active ? R.string.mode_disconnect : profiles.getCount() == 0 ? R.string.mode_import : R.string.mode_connect);
+        String caption = getString(active ? R.string.mode_disconnect : profiles.getCount() == 0 ? R.string.mode_import : R.string.mode_connect);
+        if (!caption.contentEquals(action.getText())) action.setText(caption);
         int label;
         switch (result.getString("level", "")) {
             case "LEVEL_CONNECTED": label = R.string.state_connected; break;
@@ -174,9 +223,27 @@ public class LocalProxyFragment extends Fragment {
             case "LEVEL_WAITING_FOR_USER_INPUT": label = R.string.mode_input; break;
             default: label = active ? R.string.state_connecting : R.string.mode_idle;
         }
-        tunnel.setText(getString(label) + (active ? "\n" + getString(R.string.mode_locked) : ""));
+        View root = requireView();
+        boolean empty = profiles.getCount() == 0 && !active;
+        root.findViewById(R.id.import_help).setVisibility(empty ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.profile_group).setVisibility(profiles.getCount() == 0 ? View.GONE : View.VISIBLE);
+        root.findViewById(R.id.options_group).setVisibility(empty ? View.GONE : View.VISIBLE);
+        mode.setVisibility(empty ? View.GONE : View.VISIBLE);
+        root.findViewById(R.id.mode_help).setVisibility(empty ? View.GONE : View.VISIBLE);
+        boolean online = label == R.string.state_connected;
+        String title = getString(empty ? R.string.home_start : label);
+        if (!title.contentEquals(tunnel.getText())) {
+            tunnel.setText(title);
+            tunnel.setTextColor(requireContext().getColor(online ? R.color.home_success :
+                    label == R.string.mode_auth_failed ? R.color.home_danger : R.color.home_ink));
+            ((ImageView)root.findViewById(R.id.home_shield)).setImageResource(
+                    online ? R.drawable.home_online : active ? R.drawable.home_pending : R.drawable.home_idle);
+        }
+        int tint = requireContext().getColor(active ? R.color.home_stop : R.color.home_start);
+        if (action.getBackgroundTintList() == null || action.getBackgroundTintList().getDefaultColor() != tint)
+            action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(tint));
         apply.setEnabled(true);
-        requireView().findViewById(R.id.proxy_card).setVisibility(result.getBoolean("enabled") ? View.VISIBLE : View.GONE);
+        updateOptions(root);
         String current = result.getString("status", "disabled");
         int text;
         switch (current) {
@@ -186,10 +253,16 @@ public class LocalProxyFragment extends Fragment {
             case "disconnected": text = R.string.proxy_disconnected; break;
             default: text = R.string.proxy_disabled;
         }
+        boolean error = current.equals("error");
+        root.findViewById(R.id.proxy_guidance).setVisibility(error ? View.GONE : View.VISIBLE);
+        root.findViewById(R.id.proxy_copy_socks).setVisibility(!error && result.getBoolean("socks") ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.proxy_copy_http).setVisibility(!error && result.getBoolean("http") ? View.VISIBLE : View.GONE);
+        traffic.setVisibility(current.equals("running") ? View.VISIBLE : View.GONE);
         status.setText(text);
-        details.setText(current.equals("error") ? result.getString("error") : getString(R.string.proxy_endpoints,
+        String addresses = error ? result.getString("error", "") : getString(R.string.proxy_endpoints,
                 result.getBoolean("socks") ? "127.0.0.1:" + result.getInt("socksPort") : getString(R.string.proxy_off),
-                result.getBoolean("http") ? "127.0.0.1:" + result.getInt("httpPort") : getString(R.string.proxy_off)));
+                result.getBoolean("http") ? "127.0.0.1:" + result.getInt("httpPort") : getString(R.string.proxy_off));
+        if (!addresses.contentEquals(details.getText())) details.setText(addresses);
         traffic.setText(getString(R.string.proxy_stats, result.getInt("connections"),
                 android.text.format.Formatter.formatShortFileSize(requireContext(), result.getLong("uploaded")),
                 android.text.format.Formatter.formatShortFileSize(requireContext(), result.getLong("downloaded"))));
@@ -215,8 +288,12 @@ public class LocalProxyFragment extends Fragment {
                 render(result, true);
                 VpnProfile profile = (VpnProfile) profiles.getSelectedItem();
                 if (profile != null) requireContext().getSharedPreferences("connection_ui", 0).edit()
-                        .putString("profile", profile.getUUIDString()).apply();
-                if (!connect) toast(getString(R.string.proxy_saved));
+                        .putString("profile", profile.getUUIDString())
+                        .putBoolean("ask_" + profile.getUUIDString(), askLogin.isChecked()).apply();
+                if (!connect) {
+                    expandOptions(requireView(), false);
+                    toast(getString(R.string.proxy_saved));
+                }
                 else if (profile != null && !result.getBoolean("vpnActive")) {
                     startActivity(new Intent(requireContext(), LaunchVPN.class).setAction(Intent.ACTION_MAIN)
                             .putExtra(LaunchVPN.EXTRA_KEY, profile.getUUIDString())

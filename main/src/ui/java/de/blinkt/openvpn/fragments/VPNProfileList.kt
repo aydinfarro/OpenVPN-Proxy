@@ -13,13 +13,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
-import android.text.Html
 import android.text.SpannableString
 import android.view.LayoutInflater
 import android.view.Menu
@@ -249,23 +247,8 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
     ): View {
         val v = inflater.inflate(R.layout.vpn_profile_list, container, false)
 
-        val newvpntext = v.findViewById<View?>(R.id.add_new_vpn_hint) as TextView
-        val importvpntext = v.findViewById<View?>(R.id.import_vpn_hint) as TextView
-
-        newvpntext.setText(
-            Html.fromHtml(
-                getString(R.string.add_new_vpn_hint),
-                MiniImageGetter(),
-                null
-            )
-        )
-        importvpntext.setText(
-            Html.fromHtml(
-                getString(R.string.vpn_import_hint),
-                MiniImageGetter(),
-                null
-            )
-        )
+        v.findViewById<View>(R.id.profile_import_file).setOnClickListener { startImportConfigFilePicker() }
+        v.findViewById<View>(R.id.profile_create).setOnClickListener { onAddOrDuplicateProfile(null) }
 
         val fab_add = v.findViewById<View?>(R.id.fab_add) as ImageButton?
         val fab_import = v.findViewById<View?>(R.id.fab_import) as ImageButton?
@@ -612,24 +595,6 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
 
 
             return v
-        }
-    }
-
-    internal inner class MiniImageGetter : Html.ImageGetter {
-        override fun getDrawable(source: String?): Drawable? {
-            var d: Drawable? = null
-            if ("ic_menu_add" == source) d = requireActivity().getResources()
-                .getDrawable(R.drawable.ic_menu_add_grey, requireActivity().getTheme())
-            else if ("ic_menu_archive" == source) d = requireActivity().getResources()
-                .getDrawable(R.drawable.ic_menu_import_grey, requireActivity().getTheme())
-
-
-            if (d != null) {
-                d.setBounds(0, 0, d.getIntrinsicWidth(), d.getIntrinsicHeight())
-                return d
-            } else {
-                return null
-            }
         }
     }
 

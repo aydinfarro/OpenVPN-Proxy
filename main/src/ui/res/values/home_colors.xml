@@ -1,0 +1,15 @@
+<resources>
+    <color name="home_canvas">#F3F4F8</color>
+    <color name="home_surface">#FFFFFF</color>
+    <color name="home_ink">#161821</color>
+    <color name="home_secondary">#626571</color>
+    <color name="home_blue">#075EDB</color>
+    <color name="home_track">#E3E5EB</color>
+    <color name="home_segment">#FFFFFF</color>
+    <color name="home_divider">#D6D9E1</color>
+    <color name="home_success">#097B4C</color>
+    <color name="home_danger">#BB303D</color>
+    <color name="home_halo">#E1EDFF</color>
+    <color name="home_start">#0863DB</color>
+    <color name="home_stop">#BC3042</color>
+</resources>

@@ -1,0 +1,63 @@
+<resources>
+    <style name="HomeTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar.Bridge">
+        <item name="android:windowBackground">@color/home_canvas</item>
+        <item name="colorPrimary">@color/home_blue</item>
+        <item name="colorAccent">@color/home_blue</item>
+        <item name="colorSecondary">@color/home_blue</item>
+        <item name="colorSurface">@color/home_surface</item>
+        <item name="colorControlNormal">@color/home_secondary</item>
+    </style>
+    <style name="HomeNav" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="HomeTitle" parent="TextAppearance.AppCompat.Title">
+        <item name="android:textColor">@color/home_ink</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="HomeRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/home_ink</item>
+    </style>
+    <style name="HomeChoice" parent="HomeRow">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:background">@drawable/home_choice</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="HomeHint" parent="HomeRow">
+        <item name="android:minHeight">0dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/home_secondary</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+    <style name="HomeGroup">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/home_group</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:layout_marginTop">14dp</item>
+    </style>
+    <style name="HomeLink" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/home_blue</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

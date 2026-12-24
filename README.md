@@ -6,28 +6,37 @@ An Android OpenVPN client with **phone-local SOCKS5 and HTTP proxies**, based on
 The native client remains available: `.ovpn` import, multiple profiles, certificate
 and username/password authentication, OpenVPN 2/3 engines, DNS and route settings,
 per-app VPN selection, connection logs, traffic graphs, reconnect, and Android VPN
-controls. This fork adds a **Connection** tab and its own application ID, so it can
+controls. This fork adds a **Connect** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
 ## Download the Android test build
 
-[Download OpenVPN Proxy 0.3.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.3.0/OpenVPN-Proxy-0.3.0-debug.apk)
-([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.3.0) → **Assets** → **OpenVPN-Proxy-0.3.0-debug.apk**).
+[Download OpenVPN Proxy 0.4.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.4.0/OpenVPN-Proxy-0.4.0-debug.apk)
+([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0) → **Assets** → **OpenVPN-Proxy-0.4.0-debug.apk**).
 
 This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
-Source is available at [v0.3.0](https://github.com/aydinfarro/OpenVPN-Proxy/tree/v0.3.0).
-The APK signature was verified. All 52 JVM tests and the Go tunnel tests passed. Live provider testing is pending.
+Source is available at [v0.4.0](https://github.com/aydinfarro/OpenVPN-Proxy/tree/v0.4.0).
+The APK signature was verified. All 54 JVM tests and the Go tunnel tests passed. Live provider testing is pending.
 
-SHA-256 `fd5006698ae06e7921f17af7cf201bc52e46eca07ac6e56ba70e6f1403eaf447`
+SHA-256 `344f726876b2b7655746c7156091fdf2bf85da369afaca63f9a07ab668e975d0`
+
+## Interface preview
+
+<p>
+  <img src="doc/home-light.png" width="270" alt="Connect screen with a VPN profile in light mode">
+  <img src="doc/home-dark.png" width="270" alt="Proxy mode and local addresses in dark mode">
+</p>
+
+These Android layout previews use a sample profile. Use **Connection options** to edit ports and login preferences. **Profiles** manages servers, **Activity** shows traffic, and **Settings** contains app preferences. The top menu includes FAQ and About.
 
 ## Use on your phone
 
-1. Install the APK, then import your provider's `.ovpn` file on **Profiles**.
-2. Open **Connection** and choose **VPN** for normal profile routing, or
+1. Install the APK. Tap **Import .ovpn file** on first launch or use **Profiles** to add another server.
+2. Open **Connect** and choose **VPN** for normal profile routing, or
    **Proxy** to tunnel only traffic sent to this app’s local proxy ports.
    VPN mode can also offer local ports. Disconnect before switching modes.
 3. Select your profile. For a fresh login on a username/password profile,
-   check **Ask for username and password on connect**. Leaving **Save password**
+   open **Connection options** and check **Ask for login each time**. Leaving **Save password**
    unchecked clears the previously saved password when you submit the dialog.
 4. Tap **Connect**. Only VPN mode requests Android VPN permission.
    Enter credentials on your phone. If the connection fails, open the log and
@@ -70,7 +79,7 @@ keys, or unredacted logs.
 
 Use a full-tunnel profile with a different public IP from your normal connection.
 Select **Proxy** while disconnected and tap **Connect**.
-The Connection tab should show **Running through OpenVPN**.
+The Connect tab should show **Local proxy is running**.
 With curl in Termux on the same phone, compare these three requests.
 
 ```sh

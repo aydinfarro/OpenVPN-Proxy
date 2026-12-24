@@ -3,6 +3,7 @@
   ~ Distributed under the GNU GPL v2 with additional terms. For full terms see the file doc/LICENSE.txt
   -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto"
         xmlns:tools="http://schemas.android.com/tools"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -30,6 +31,10 @@
                 android:id="@android:id/list"
                 android:layout_width="fill_parent"
                 android:layout_height="fill_parent"
+                android:divider="@android:color/transparent"
+                android:dividerHeight="10dp"
+                android:paddingTop="12dp"
+                android:clipToPadding="false"
                 android:descendantFocusability="afterDescendants" />
 
         <LinearLayout
@@ -37,50 +42,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
+                android:padding="16dp"
                 android:orientation="vertical">
-
-            <TextView
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/no_vpn_profiles_defined"
-                    android:textAppearance="?android:attr/textAppearanceLarge" />
-
-            <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="12sp" />
-
-
-            <TextView
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:autoLink="web"
-                    android:text="@string/openvpn_is_no_free_vpn" />
-
-            <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="12sp" />
-
-
-            <TextView
-                    android:id="@+id/add_new_vpn_hint"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    tools:ignore="SelectableText" />
-
-            <TextView
-                    android:id="@+id/import_vpn_hint"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    tools:ignore="SelectableText" />
-
-            <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="12sp" />
-
-            <TextView
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/faq_hint" />
+            <ImageView android:layout_width="52dp" android:layout_height="52dp"
+                android:src="@drawable/home_profiles" android:importantForAccessibility="no" />
+            <TextView style="@style/HomeRow" android:gravity="center"
+                android:textSize="21sp" android:textStyle="bold" android:text="@string/home_start" />
+            <TextView style="@style/HomeHint" android:gravity="center" android:text="@string/home_import_help" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/profile_import_file"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:textAllCaps="false" android:minHeight="60dp"
+                android:textColor="@android:color/white" android:text="@string/mode_import"
+                app:backgroundTint="@color/home_start" app:cornerRadius="15dp" app:elevation="0dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/profile_create"
+                style="@style/HomeLink" android:text="@string/menu_add_profile" />
         </LinearLayout>
 
     </LinearLayout>
