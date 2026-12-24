@@ -322,7 +322,25 @@ public class LaunchVPN extends Activity {
             return;
         }
 
-        Intent intent = VpnService.prepare(this);
+        ServiceConnection modeQuery = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                try {
+                    requestPermission(IServiceStatus.Stub.asInterface(binder).isProxyOnly());
+                } catch (RemoteException e) {
+                    VpnStatus.logException("Cannot read connection mode", e);
+                    finish();
+                } finally { unbindService(this); }
+            }
+            @Override public void onServiceDisconnected(ComponentName name) {}
+        };
+        if (!bindService(new Intent(this, OpenVPNStatusService.class), modeQuery, Context.BIND_AUTO_CREATE)) {
+            VpnStatus.logError("Cannot read connection mode");
+            finish();
+        }
+    }
+
+    private void requestPermission(boolean proxyOnly) {
+        Intent intent = proxyOnly ? null : VpnService.prepare(this);
 
         if (intent != null) {
             VpnStatus.updateStateString("USER_VPN_PERMISSION", "", R.string.state_user_vpn_permission,

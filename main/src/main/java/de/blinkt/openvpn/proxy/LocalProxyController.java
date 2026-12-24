@@ -9,6 +9,7 @@ import android.net.LinkAddress;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -26,6 +27,25 @@ public final class LocalProxyController implements AutoCloseable {
     private final ConnectivityManager connectivity;
     private ProxyServer server;
     private Network boundNetwork;
+    private boolean packetActive;
+
+    public synchronized ParcelFileDescriptor openPackets(String local, String dns, int mtu) {
+        stop();
+        packetActive = false;
+        int fd = PacketTunnel.start(local, dns, mtu);
+        if (fd < 0) return null;
+        packetActive = true;
+        reconcile();
+        return ParcelFileDescriptor.adoptFd(fd);
+    }
+
+    public synchronized void endSession() {
+        onState(ConnectionStatus.LEVEL_NOTCONNECTED);
+        if (packetActive) PacketTunnel.stop();
+        packetActive = false;
+        tunnelAddress = null;
+    }
+
     private InetAddress tunnelAddress;
 
     public synchronized void setTunnelAddress(String address) throws IOException {
@@ -131,12 +151,14 @@ public final class LocalProxyController implements AutoCloseable {
         if (closed) return;
         if (!connected || !preferences.getBoolean("enabled", false)) { stop(); return; }
         Network vpn = null;
-        for (Network candidate : connectivity.getAllNetworks()) {
+        boolean packets = isProxyOnly();
+        if (packets && !packetActive) { stop(); return; }
+        if (!packets) for (Network candidate : connectivity.getAllNetworks()) {
             NetworkCapabilities caps = connectivity.getNetworkCapabilities(candidate);
             if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && matchesTunnel(candidate)) { vpn = candidate; break; }
         }
-        if (vpn == null) { stop(); return; }
-        if (vpn.equals(boundNetwork) && server != null && server.isRunning()) return;
+        if (!packets && vpn == null) { stop(); return; }
+        if ((packets || vpn.equals(boundNetwork)) && server != null && server.isRunning()) return;
         stop();
         final Network selected = vpn;
         try {
@@ -144,7 +166,7 @@ public final class LocalProxyController implements AutoCloseable {
                     preferences.getBoolean("socks", true) ? preferences.getInt("socksPort", 10808) : 0,
                     preferences.getBoolean("http", true) ? preferences.getInt("httpPort", 10809) : 0,
                     32, 300000);
-            server = new ProxyServer(config, (host, port) -> connectViaVpn(selected, host, port));
+            server = new ProxyServer(config, packets ? PacketTunnel::connect : (host, port) -> connectViaVpn(selected, host, port));
             boundNetwork = selected;
             error = "";
 
@@ -177,8 +199,8 @@ public final class LocalProxyController implements AutoCloseable {
     }
 
     @Override public synchronized void close() {
+        endSession();
         closed = true;
-        stop();
         connectivity.unregisterNetworkCallback(callback);
     }
 }

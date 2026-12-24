@@ -14,7 +14,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: netstack/go.mod
+          cache-dependency-path: netstack/go.sum
+      - run: cd netstack && go test ./...
       - name: Install SWIG
         run: pipx install swig==4.3.1
       - name: Prepare SDK

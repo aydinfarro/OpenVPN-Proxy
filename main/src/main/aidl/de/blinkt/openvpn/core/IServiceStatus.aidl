@@ -34,6 +34,8 @@ interface IServiceStatus {
        */
        TrafficHistory getTrafficHistory();
 
+       boolean isProxyOnly();
+
        /**
        * Trigger reloading of a saved profile
        */

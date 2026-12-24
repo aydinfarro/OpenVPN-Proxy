@@ -115,6 +115,11 @@ public class OpenVPNStatusService extends Service implements VpnStatus.LogListen
         }
 
         @Override
+        public boolean isProxyOnly() {
+            return getSharedPreferences("local_proxy", MODE_PRIVATE).getBoolean("proxyOnly", false);
+        }
+
+        @Override
         public void setCachedPassword(String uuid, int type, String password) {
             PasswordCache.setCachedPassword(uuid, type, password);
         }

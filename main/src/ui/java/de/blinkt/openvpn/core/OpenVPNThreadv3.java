@@ -178,7 +178,8 @@ public class OpenVPNThreadv3 extends ClientAPI_OpenVPNClient implements Runnable
 
     @Override
     public int tun_builder_establish() {
-        return mService.openTun().detachFd();
+        android.os.ParcelFileDescriptor device = mService.openTun();
+        return device == null ? -1 : device.detachFd();
     }
 
     @Override
@@ -316,7 +317,7 @@ public class OpenVPNThreadv3 extends ClientAPI_OpenVPNClient implements Runnable
 
     @Override
     public boolean socket_protect(int socket, String remote, boolean ipv6) {
-        return mService.protect(socket);
+        return mService.isProxyOnly() || mService.protect(socket);
     }
 
     @Override

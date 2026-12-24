@@ -76,6 +76,16 @@ public class LocalProxyControllerTest {
         assertEquals("disconnected", controller.snapshot().getString("status"));
     }
 
+    @Test public void proxyModeCannotStartWithoutAPrivatePacketStream() {
+        Bundle config = settings();
+        config.putBoolean("proxyOnly", true);
+        controller.configure(config);
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        assertEquals("waiting", controller.snapshot().getString("status"));
+        controller.endSession();
+        assertEquals("disconnected", controller.snapshot().getString("status"));
+    }
+
     @Test public void settingsSurviveControllerRecreation() {
         Bundle b = settings(); b.putBoolean("proxyOnly", true); b.putInt("socksPort", 11080);
         assertNull(controller.configure(b).getString("validationError"));

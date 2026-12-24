@@ -21,3 +21,7 @@ args += ['-Dhttp.nonProxyHosts=localhost|127.*|[::1]']
 print(' '.join(args))
 PY
 )"
+export PATH="/workspace/toolchains/go/bin:$PATH"
+export GOPATH=/workspace/toolchains/gopath
+export GOCACHE=/workspace/toolchains/gocache
+export GOTELEMETRY=off

@@ -7,18 +7,18 @@ The native client remains available: `.ovpn` import, multiple profiles, certific
 and username/password authentication, OpenVPN 2/3 engines, DNS and route settings,
 per-app VPN selection, connection logs, traffic graphs, reconnect, and Android VPN
 controls. This fork adds a **Connection** tab and its own application ID, so it can
-be installed beside the upstream app. Android allows only one active VPN per user.
+be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
 ## Download the Android test build
 
-[Download OpenVPN Proxy 0.2.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.2.0/OpenVPN-Proxy-0.2.0-debug.apk)
-([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.2.0) → **Assets** → **OpenVPN-Proxy-0.2.0-debug.apk**).
+[Download OpenVPN Proxy 0.3.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.3.0/OpenVPN-Proxy-0.3.0-debug.apk)
+([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.3.0) → **Assets** → **OpenVPN-Proxy-0.3.0-debug.apk**).
 
 This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
-It was built from [d89f263](https://github.com/aydinfarro/OpenVPN-Proxy/tree/d89f263).
-The APK signature and 51 automated tests passed. Live provider testing is pending.
+Source is available at [v0.3.0](https://github.com/aydinfarro/OpenVPN-Proxy/tree/v0.3.0).
+The APK signature was verified. All 52 JVM tests and the Go tunnel tests passed. Live provider testing is pending.
 
-SHA-256 `1049f5725894621c586fd3042f2b2767f06d3517f64d79fa579d06a3a08a0ef3`
+SHA-256 `fd5006698ae06e7921f17af7cf201bc52e46eca07ac6e56ba70e6f1403eaf447`
 
 ## Use on your phone
 
@@ -29,7 +29,7 @@ SHA-256 `1049f5725894621c586fd3042f2b2767f06d3517f64d79fa579d06a3a08a0ef3`
 3. Select your profile. For a fresh login on a username/password profile,
    check **Ask for username and password on connect**. Leaving **Save password**
    unchecked clears the previously saved password when you submit the dialog.
-4. Tap **Connect** and accept Android’s VPN permission prompt in either mode.
+4. Tap **Connect**. Only VPN mode requests Android VPN permission.
    Enter credentials on your phone. If the connection fails, open the log and
    look for the first error. Remove identifying information before sharing it.
 5. In a proxy-aware app on the **same phone**, configure:
@@ -44,19 +44,33 @@ that URI). An app that resolves names before sending a SOCKS request controls it
 own DNS lookup. There is no system-wide Android SOCKS setting; configure each
 client app. Loopback ports cannot be reached by other Wi-Fi devices.
 
-The proxy starts only after this client's VPN connects. Both outbound sockets and
-DNS requests are explicitly bound to Android's VPN `Network`; there is no direct
-network fallback. Existing sessions close on VPN disconnect, pause, network loss,
-or proxy stop. Listeners restart after reconnection. Routing mode changes require
-a disconnected VPN. The fork always includes its own package in the VPN so proxy
-traffic cannot be excluded through the profile's app list. Server/profile route
-restrictions still apply.
+The local ports start when OpenVPN finishes connecting. In **Proxy** mode,
+the client exchanges IP packets with OpenVPN through a private socket pair.
+It installs no Android network interface, routes, or DNS settings. Proxy requests
+use the internal stack for TCP and DNS, including lookups for HTTP CONNECT.
+The stack uses DNS addresses supplied by the profile or server. If none are
+supplied, it uses Cloudflare DNS (1.1.1.1 or 2606:4700:4700::1111) through
+OpenVPN. There is no direct network fallback. The provider must allow the
+requested destinations. Android per-app and split-route rules apply in VPN mode.
+
+In **VPN** mode, optional local listeners use the Android VPN network for TCP
+and DNS. Both modes stop listeners on disconnect. Any app on the phone can
+access enabled ports without authentication.
+
+## If the connection stalls
+
+A log ending at `TCP_CONNECT` means the TCP connection has yet to complete.
+Leave it running until a timeout, retry, or explicit error appears. Compare
+Wi-Fi and mobile data, and confirm the profile’s transport and port with your
+provider. A management `signal SIGINT` means the client received a stop request.
+Check for `AUTH_FAILED` before assuming a login issue. Never share credentials,
+keys, or unredacted logs.
 
 ## Check proxy-only routing on Android
 
 Use a full-tunnel profile with a different public IP from your normal connection.
 Select **Proxy** while disconnected and tap **Connect**.
-The Connection tab should show **Running through your VPN**.
+The Connection tab should show **Running through OpenVPN**.
 With curl in Termux on the same phone, compare these three requests.
 
 ```sh
@@ -66,7 +80,7 @@ curl --max-time 15 --proxy http://127.0.0.1:10809 https://api.ipify.org
 ```
 
 The first request should use your regular connection. Both proxy requests should
-show a VPN exit IP and increase the traffic counters. Disconnect the VPN and
+show a VPN exit IP and increase the traffic counters. Disconnect OpenVPN and
 repeat. The two proxy requests should fail while the direct request still works.
 If the ports were changed, use the saved numbers shown in the app.
 
@@ -98,7 +112,7 @@ git clone --recurse-submodules https://github.com/aydinfarro/OpenVPN-Proxy.git
 cd OpenVPN-Proxy
 ```
 
-Requirements: JDK 21, Android SDK command-line tools, SWIG 4.3.1, and the packages
+Build on Linux x86_64 with Go 1.27.5, JDK 21, Android SDK command-line tools, SWIG 4.3.1, and the packages
 installed by `scripts/setup-android.sh`. SDK/NDK downloads retain Google's license
 and integrity checks. Set `ANDROID_HOME` and have `sdkmanager`, `swig`, and Java on
 `PATH`; Android Studio can also open the root project.
@@ -136,8 +150,10 @@ socket tests: SOCKS domain/IPv4/IPv6 addressing, HTTP rewriting, CONNECT and TCP
 half-close, protocol rejection, failed VPN connector behavior, bind rollback, and
 shutdown. No VPN credentials or external endpoints are used by these tests.
 
-`LocalProxyController` runs inside the existing `OpenVPNService`, binds outgoing
-sockets/DNS to the VPN, and owns persistent settings. The UI uses a UID-checked
+`LocalProxyController` runs inside the existing `OpenVPNService`, owns the local
+listeners and persists settings. The Go library in `netstack` uses gVisor for
+userspace IP, TCP and UDP. Run `(cd netstack && go test -race ./...)` for the
+paired IPv4/IPv6 packet and DNS tests. See [dependency licenses](main/src/main/assets/packet-stack-licenses.txt). The UI uses a UID-checked
 internal AIDL API; it does not depend on cross-process shared-preference caches.
 No additional foreground service is needed. Native OpenVPN protocol and crypto
 implementations are unchanged. Existing upstream tests exercise profile parsing,

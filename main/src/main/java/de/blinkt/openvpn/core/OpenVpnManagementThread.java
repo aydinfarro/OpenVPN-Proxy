@@ -25,8 +25,6 @@ import de.blinkt.openvpn.VpnProfile;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.*;
@@ -157,7 +155,7 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
      * @param cmd command to write to management socket
      * @return true if command have been sent
      */
-    public boolean managementCommand(String cmd) {
+    public synchronized boolean managementCommand(String cmd) {
         try {
             if (mSocket != null && mSocket.getOutputStream() != null) {
                 mSocket.getOutputStream().write(cmd.getBytes());
@@ -228,27 +226,18 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
         }
     }
 
-    //! Hack O Rama 2000!
     private void protectFileDescriptor(FileDescriptor fd) {
         try {
-            Method getInt = FileDescriptor.class.getDeclaredMethod("getInt$");
-            int fdint = (Integer) getInt.invoke(fd);
-
-            // You can even get more evil by parsing toString() and extract the int from that :)
-
-            boolean result = mOpenVPNService.protect(fdint);
-            if (!result)
-                VpnStatus.logWarning("Could not protect VPN socket");
-
+            if (mOpenVPNService.isProxyOnly()) return;
+            try (ParcelFileDescriptor copy = ParcelFileDescriptor.dup(fd)) {
+                if (!mOpenVPNService.protect(copy.getFd()))
+                    VpnStatus.logWarning("Could not protect VPN socket");
+            }
+        } catch (IOException e) {
+            VpnStatus.logException("Failed to duplicate VPN socket", e);
+        } finally {
             fdClose(fd);
-
-            return;
-        } catch ( NoSuchMethodException | IllegalArgumentException | InvocationTargetException | IllegalAccessException | NullPointerException e) {
-            VpnStatus.logException("Failed to retrieve fd from socket (" + fd + ")", e);
         }
-
-        Log.d("Openvpn", "Failed to retrieve fd from socket: " + fd);
-
     }
 
     private void fdClose(FileDescriptor fd) {
@@ -529,6 +518,8 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
     private void processState(String argument) {
         String[] args = argument.split(",", 3);
         String currentstate = args[1];
+        if ("TCP_CONNECT".equals(currentstate))
+            VpnStatus.logInfo("Waiting for the TCP server. TLS and server authentication have not started yet.");
 
         if (args[2].equals(",,"))
             VpnStatus.updateStateString(currentstate, "");
@@ -639,34 +630,19 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
         if (pfd == null)
             return false;
 
-        Method setInt;
-        int fdint = pfd.getFd();
-        try {
-            setInt = FileDescriptor.class.getDeclaredMethod("setInt$", int.class);
-            FileDescriptor fdtosend = new FileDescriptor();
-
-            setInt.invoke(fdtosend, fdint);
-
-            FileDescriptor[] fds = {fdtosend};
-
-            // Trigger a send so we can close the fd on our side of the channel
-            // The API documentation fails to mention that it will not reset the file descriptor to
-            // be send and will happily send the file descriptor on every write ...
-            mSocket.setFileDescriptorsForSend(fds);
-
-            managementCommand(cmd);
-
-            // Set the FileDescriptor to null to stop this mad behavior
-            mSocket.setFileDescriptorsForSend(null);
-            pfd.close();
-
-
-        } catch (InvocationTargetException | NoSuchMethodException | IllegalAccessException |
-                 IOException exp) {
-            VpnStatus.logException("Could not send fd over socket", exp);
-            return false;
+        synchronized (this) {
+            try (ParcelFileDescriptor owner = pfd) {
+                mSocket.setFileDescriptorsForSend(new FileDescriptor[]{owner.getFileDescriptor()});
+                try {
+                    return managementCommand(cmd);
+                } finally {
+                    mSocket.setFileDescriptorsForSend(null);
+                }
+            } catch (IOException exp) {
+                VpnStatus.logException("Could not send fd over socket", exp);
+                return false;
+            }
         }
-        return true;
     }
 
     private boolean sendTunFD(String needed, String extra) {

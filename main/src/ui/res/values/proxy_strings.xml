@@ -13,9 +13,9 @@
     <string name="proxy_copy_http">Copy HTTP</string>
     <string name="proxy_copied">Proxy address copied.</string>
     <string name="proxy_disabled">Proxy is off</string>
-    <string name="proxy_disconnected">Ready · connect a VPN profile</string>
-    <string name="proxy_waiting">Waiting for the VPN network</string>
-    <string name="proxy_running">Running through your VPN</string>
+    <string name="proxy_disconnected">Ready · connect a profile</string>
+    <string name="proxy_waiting">Waiting for the tunnel</string>
+    <string name="proxy_running">Running through OpenVPN</string>
     <string name="proxy_error">Proxy could not start</string>
     <string name="proxy_off">Off</string>
     <string name="proxy_endpoints">SOCKS5  %1$s\nHTTP    %2$s</string>
@@ -23,11 +23,11 @@
     <string name="proxy_saved">Proxy settings saved.</string>
     <string name="proxy_bad_port">Enter a port between 1024 and 65535.</string>
     <string name="proxy_service_unavailable">VPN service unavailable. Reopen this screen to retry.</string>
-    <string name="proxy_usage">Both modes need Android VPN permission. Disconnect before switching modes. Local ports are available to all apps on this phone without a password. SOCKS5 supports TCP only. Use proxy-side DNS.</string>
+    <string name="proxy_usage">Only VPN mode needs Android VPN permission. Disconnect before switching modes. Local ports are available to all apps on this phone without a password. SOCKS5 supports TCP only. Use proxy-side DNS.</string>
     <string name="mode_vpn">VPN</string>
     <string name="mode_proxy">Proxy</string>
     <string name="mode_vpn_help">Use the routes and per-app rules in your VPN profile.</string>
-    <string name="mode_proxy_help">Only apps configured to use the local proxy send traffic through OpenVPN. Other apps keep their normal connection.</string>
+    <string name="mode_proxy_help">No Android VPN is created. Only traffic sent to the local ports goes through OpenVPN.</string>
     <string name="mode_connect">Connect</string>
     <string name="mode_disconnect">Disconnect</string>
     <string name="mode_import">Import a profile</string>

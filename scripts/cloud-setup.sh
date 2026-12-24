@@ -15,6 +15,12 @@ def download(url, path, digest, algorithm='sha256'):
     if actual != digest:
         raise SystemExit(f'Checksum mismatch for {path.name}; remove that download and retry.')
 
+if not (base/'go/bin/go').exists():
+    archive=base/'go1.27.5.tar.gz'
+    download('https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz',archive,
+             '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91')
+    with tarfile.open(archive) as tf:
+        tf.extractall(base, filter='data')
 if not (jdk/'bin/javac').exists():
     archive=base/'jdk.tar.gz'
     download('https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.9%2B10/OpenJDK21U-jdk_x64_linux_hotspot_21.0.9_10.tar.gz',archive,

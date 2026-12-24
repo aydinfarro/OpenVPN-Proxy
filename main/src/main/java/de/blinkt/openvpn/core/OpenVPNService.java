@@ -276,7 +276,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
 
     private void endVpnService() {
-        if (mLocalProxy != null) mLocalProxy.onState(ConnectionStatus.LEVEL_NOTCONNECTED);
+        if (mLocalProxy != null) mLocalProxy.endSession();
         if (!isVpnAlwaysOnEnabled() && !isAlwaysActiveEnabled()) {
             /* if we should be an always on VPN, keep the timer running */
             keepVPNAlive.unscheduleKeepVPNAliveJobService(this);
@@ -634,8 +634,12 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         return vpnProfile;
     }
 
+    public boolean isProxyOnly() {
+        return mLocalProxy != null && mLocalProxy.isProxyOnly();
+    }
+
     private boolean checkVPNPermission(VpnProfile startprofile) {
-        if (prepare(this) == null)
+        if (isProxyOnly() || prepare(this) == null)
             return true;
 
         NotificationManager mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -877,6 +881,15 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
     private ParcelFileDescriptor openTun(TunConfig tc) {
 
         //Debug.startMethodTracing(getExternalFilesDir(null).toString() + "/opentun.trace", 40* 1024 * 1024);
+
+        if (isProxyOnly()) {
+            String local = (tc.mLocalIP == null ? "" : tc.mLocalIP.mIp)
+                    + (tc.mLocalIPv6 == null ? "" : " " + tc.mLocalIPv6.split("/")[0]);
+            ParcelFileDescriptor packets = mLocalProxy.openPackets(local, TextUtils.join(" ", tc.mDnslist), tc.mMtu);
+            if (packets == null) VpnStatus.logError("Could not open the proxy packet stream");
+            else VpnStatus.logInfo("Proxy mode: private packet stream opened without Android VPN routes");
+            return packets;
+        }
 
         Builder builder = new Builder();
 
@@ -1141,14 +1154,6 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
     }
 
     private void setAllowedVpnPackages(Builder builder) {
-        // The proxy's sockets must always belong to this VPN. In proxy-only mode,
-        // Android leaves every other app on its normal network.
-        if (mLocalProxy != null && mLocalProxy.isProxyOnly()) {
-            try { builder.addAllowedApplication(getPackageName()); }
-            catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
-            VpnStatus.logInfo("Proxy-only routing: only OpenVPN Proxy is routed through the VPN.");
-            return;
-        }
         boolean profileUsesOrBot = false;
 
         for (Connection c : mProfile.mConnections) {

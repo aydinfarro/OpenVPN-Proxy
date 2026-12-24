@@ -21,6 +21,7 @@ fun obtainTestBuildType(): String {
 }
 
 android {
+    sourceSets.getByName("main").jniLibs.srcDir("build/packetLibs")
     buildFeatures {
         aidl = true
         buildConfig = true
@@ -37,8 +38,8 @@ android {
         minSdk = 24
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk {
             abiFilters += (project.findProperty("abis")?.toString() ?: "arm64-v8a,x86_64").split(",")
         }
@@ -321,3 +322,11 @@ tasks.configureEach {
         dependsOn("externalNativeBuild" + name.removePrefix("merge").removeSuffix("Assets"))
     }
 }
+
+val buildPacketStack by tasks.registering(Exec::class) {
+    inputs.dir(rootProject.file("netstack"))
+    inputs.file(rootProject.file("scripts/packet-stack.sh"))
+    outputs.dir(layout.buildDirectory.dir("packetLibs"))
+    commandLine("bash", rootProject.file("scripts/packet-stack.sh"))
+}
+tasks.named("preBuild") { dependsOn(buildPacketStack) }
