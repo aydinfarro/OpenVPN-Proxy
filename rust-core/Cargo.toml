@@ -1,6 +1,6 @@
 [package]
 name = "openvpn-proxy"
-version = "2.0.0-alpha.2"
+version = "2.0.0-rc.1"
 edition = "2021"
 license = "GPL-2.0-or-later"
 
@@ -15,4 +15,4 @@ http = "1"
 
 [profile.release]
 panic = "abort"
-opt-level = "s"
+opt-level = 3

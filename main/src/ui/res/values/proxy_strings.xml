@@ -36,8 +36,8 @@
     <string name="proxy_usage">Any app on this phone can use these ports without a password. For SOCKS5, choose remote DNS in the app you use. Only TCP is supported.</string>
     <string name="mode_vpn">VPN</string>
     <string name="mode_proxy">Proxy</string>
-    <string name="mode_vpn_help">Use Android VPN for the apps and routes in your profile.</string>
-    <string name="mode_proxy_help">Only apps you set up with the local proxy use OpenVPN.</string>
+    <string name="mode_vpn_help">Android routes traffic according to your VPN profile.</string>
+    <string name="mode_proxy_help">Only apps using the local proxy go through OpenVPN.</string>
     <string name="mode_connect">Connect</string>
     <string name="mode_disconnect">Disconnect</string>
     <string name="mode_import">Import .ovpn file</string>
@@ -46,4 +46,8 @@
     <string name="mode_auth_failed">Authentication failed. Check the username and password in your profile.</string>
     <string name="mode_input">Check the VPN permission or sign-in prompt.</string>
     <string name="ask_login">Ask for login each time</string>
+    <string name="proxy_ready">Proxy connected</string>
+    <string name="home_download">↓ Download</string>
+    <string name="home_upload">↑ Upload</string>
+    <string name="home_rate">%1$s/s</string>
 </resources>

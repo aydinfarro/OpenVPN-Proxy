@@ -115,6 +115,10 @@ impl Device for Wire {
         ))
     }
 }
+// Keep a larger receive window for the first few downloads. At 32 streams
+// the aggregate TCP buffer budget is 18 MiB, independent of traffic volume.
+const WINDOW: usize = 256 * 1024;
+const LARGE_WINDOWS: usize = 8;
 pub struct Engine {
     pub wire: Wire,
     pub iface: Interface,
@@ -123,6 +127,7 @@ pub struct Engine {
     v4: bool,
     v6: bool,
     next: u16,
+    large_windows: usize,
 }
 enum Phase {
     Handshake,
@@ -227,6 +232,7 @@ impl Engine {
             dns,
             v4,
             v6,
+            large_windows: 0,
             next: 49152 + (u16::from_ne_bytes([seed[0], seed[1]]) % 16384),
         })
     }
@@ -271,9 +277,11 @@ impl Engine {
             && if ip.is_ipv4() { self.v4 } else { self.v6 }
     }
     fn dial(&mut self, c: &mut Client, ip: IpAddr) {
+        let large = self.large_windows < LARGE_WINDOWS;
+        let rx_size = if large { 2 * WINDOW } else { WINDOW };
         let mut s = tcp::Socket::new(
-            tcp::SocketBuffer::new(vec![0; 256 * 1024]),
-            tcp::SocketBuffer::new(vec![0; 256 * 1024]),
+            tcp::SocketBuffer::new(vec![0; rx_size]),
+            tcp::SocketBuffer::new(vec![0; WINDOW]),
         );
         s.set_timeout(Some(Duration::from_secs(300)));
         s.set_nagle_enabled(false);
@@ -288,10 +296,11 @@ impl Engine {
             c.reject();
             return;
         }
+        self.large_windows += usize::from(large);
         c.phase = Phase::Connecting(self.sockets.add(s));
     }
     fn step(&mut self, c: &mut Client, now: Instant, stats: &Stats) -> bool {
-        if matches!(c.phase, Phase::Handshake) && !c.read_handshake() {
+        if matches!(c.phase, Phase::Handshake) && c.readable && !c.read_handshake() {
             return false;
         }
         let age = now - c.last;
@@ -311,6 +320,8 @@ impl Engine {
             }
         }
         match c.phase {
+            // An unrelated busy stream must not repeatedly scan a partial HTTP header.
+            Phase::Handshake if !c.readable => (),
             Phase::Handshake => loop {
                 match protocol::parse(&mut c.protocol, &mut c.input) {
                     Step::More => {
@@ -400,12 +411,14 @@ impl Engine {
                         c.input.drain(..n);
                         Ok(n)
                     } else {
-                        s.send(|buf| {
+                        let Ok(result) = s.send(|buf| {
                             let end = limit.min(buf.len());
                             let result = c.io.read(&mut buf[..end]);
                             (result.as_ref().copied().unwrap_or(0), result)
-                        })
-                        .unwrap()
+                        }) else {
+                            return false;
+                        };
+                        result
                     };
                     match result {
                         Ok(0) => c.eof = true,
@@ -424,12 +437,12 @@ impl Engine {
                     s.close()
                 }
                 if s.can_recv() && c.output.is_empty() {
-                    let result = s
-                        .recv(|buf| {
-                            let result = c.io.write(&buf[..buf.len().min(65536)]);
-                            (result.as_ref().copied().unwrap_or(0), result)
-                        })
-                        .unwrap();
+                    let Ok(result) = s.recv(|buf| {
+                        let result = c.io.write(&buf[..buf.len().min(65536)]);
+                        (result.as_ref().copied().unwrap_or(0), result)
+                    }) else {
+                        return false;
+                    };
                     match result {
                         Ok(0) => return false,
                         Ok(n) => {
@@ -456,6 +469,9 @@ impl Engine {
                 .cancel_query(q),
             Phase::Connecting(h) | Phase::Streaming(h) => {
                 let socket = self.sockets.get_mut::<tcp::Socket>(h);
+                if socket.recv_capacity() > WINDOW {
+                    self.large_windows -= 1;
+                }
                 if socket.state() == tcp::State::CloseWait {
                     socket.close()
                 } else if socket.is_active() {
@@ -470,7 +486,7 @@ impl Engine {
     }
     pub fn run(
         mut self,
-        listen: Vec<(TcpListener, Protocol)>,
+        mut listen: Vec<(TcpListener, Protocol)>,
         stop: UnixDatagram,
         stats: Arc<Stats>,
     ) {
@@ -494,6 +510,10 @@ impl Engine {
                 {
                     break;
                 }
+            }
+            // Alternate the preferred listener when both protocols are saturated.
+            if clients.len() == 31 && listen.len() == 2 {
+                listen.swap(0, 1);
             }
             for (listener, p) in &listen {
                 if clients.len() >= 32 {
@@ -564,6 +584,12 @@ impl Engine {
                 let mut events = 0;
                 if !c.output.is_empty() {
                     events |= libc::POLLOUT
+                }
+                // Wake at the fallback deadline even if TCP retransmission is idle.
+                if matches!(c.phase, Phase::Connecting(_)) && (!c.candidates.is_empty() || c.try_v6)
+                {
+                    timeout = timeout
+                        .min(3000u64.saturating_sub((now - c.attempted).total_millis()) as i32);
                 }
                 if let Phase::Streaming(h) = c.phase {
                     let s = self.sockets.get::<tcp::Socket>(h);

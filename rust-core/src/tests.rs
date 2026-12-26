@@ -359,3 +359,41 @@ fn pipelined_upload_survives_half_close() {
     assert_eq!(received.len(), payload.len());
     assert!(received == payload);
 }
+
+#[test]
+fn at_capacity_http_resumes_when_a_socks_client_leaves() {
+    let (mut t, _wire) = Tunnel::create("10.2.0.2", "", 1500).unwrap();
+    let socks = free_port();
+    let mut http = free_port();
+    while socks == http {
+        http = free_port();
+    }
+    t.listen(socks, http).unwrap();
+    let mut clients = Vec::new();
+    for _ in 0..32 {
+        let mut c = connect(socks);
+        c.write_all(&[5, 1, 0]).unwrap();
+        let mut reply = [0; 2];
+        c.read_exact(&mut reply).unwrap();
+        assert_eq!(reply, [5, 0]);
+        clients.push(c);
+    }
+    let mut next = connect(http);
+    next.write_all(b"CONNECT 127.0.0.1:443 HTTP/1.1\r\n")
+        .unwrap();
+    drop(clients.pop());
+    next.write_all(b"\r\n").unwrap();
+    let mut response = [0; 12];
+    next.read_exact(&mut response).unwrap();
+    assert_eq!(&response, b"HTTP/1.1 502");
+    // Stop must wake a worker with 31 open, incomplete connections.
+    t.worker = None;
+    for mut c in clients {
+        assert_eq!(c.read(&mut response).unwrap(), 0);
+    }
+}
+
+#[test]
+fn large_transfer_over_multiple_ring_wraps() {
+    bulk_download(8 * 1024 * 1024, Duration::from_millis(1), 65536);
+}

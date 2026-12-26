@@ -9,21 +9,23 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Connect** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
-## Android 2.0 Rust alpha
+## Android 2.0 release candidate 1
 
-[Download the signed test APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-alpha02/OpenVPN-Proxy-2.0.0-alpha02-debug.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-alpha02) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
+[Download the signed Android APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-rc01/OpenVPN-Proxy-2.0.0-rc01.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc01) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
 
-Already using alpha01? Install this APK over it to keep your profiles and preferences.
+Already using OpenVPN Proxy 2 alpha01 or alpha02? Install this APK over it to keep your profiles and preferences. This is a non-debuggable release build signed with the same development certificate for updates. Production distribution needs a separate private signing key.
 
-For a fresh install, add **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. The alpha has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
+For a fresh install, add **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. OpenVPN Proxy 2 has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
 
-SHA-256 `80a606a26868f13ef840d2891829e40c0f9f2b16ea452990cd5e5199e9639d5c`
+SHA-256 `28d08d98cece75a9272a8958a5c60f5d08324432b30275e103c118b9e59c4054`
 
 This development branch replaces the Go packet stack with Rust and smoltcp. The phone's Connect screen uses Kotlin and Jetpack Compose. Profile editing, Activity, Settings, Android VPN integration, the Quick Settings tile and OpenVPN 2/3 are retained. The standalone SOCKS5 and HTTP listeners, DNS and byte counters run in Rust. VPN mode's optional local listeners use the existing Java adapter bound to Android's VPN network.
 
-The Rust proxy reuses packet buffers and retries writes when OpenVPN is busy. If a TCP connection stalls, the proxy can try another address from the tunnel DNS response before forwarding any user data. Saving unchanged proxy settings keeps existing connections open. The Connect screen stops polling when paused.
+The Connect screen shows live proxy download and upload rates. A connected OpenVPN tunnel alone no longer triggers the proxy ready indicator. The app checks whether the local listeners have started. Status checks and settings saves run off the UI thread.
 
-In a local SOCKS5 benchmark, median download throughput rose from 3.59 to 14.88 MiB/s across five 4 MiB transfers per version. The simulated peer ran every 12 ms. This measures the packet stack only. Phone performance depends on the network, encryption and provider. Larger TCP buffers add up to 12 MiB across 32 simultaneous connections.
+The Rust proxy allows up to eight 512 KiB receive windows. Other sessions use 256 KiB. Together with 256 KiB send windows, this caps TCP buffer allocations at 18 MiB across 32 sessions, up 2 MiB from alpha02. A busy client no longer causes repeated parsing of other clients’ partial requests.
+
+In a local SOCKS5 benchmark with a simulated peer serviced every 12 ms, median throughput increased from 14.18 MiB/s on alpha02 to 24.00 MiB/s on RC1. Each version ran three sets of five 4 MiB downloads on the same host. These figures measure the proxy stack. Phone speed depends on the network, encryption and provider.
 
 Run the synthetic benchmark from `rust-core` with `cargo test --release --locked throughput -- --ignored --nocapture`. The timing test runs separately from the correctness tests.
 
@@ -166,7 +168,7 @@ listeners and persists settings. The Rust static library is linked with a small 
 `scripts/packet-stack.sh`. A bounded poll loop handles proxy sessions over the
 private packet socket. Run `(cd rust-core && cargo test --locked)` for the
 paired IPv4 and IPv6, protocol and DNS tests. After building, run
-`bash scripts/smoke/packet.sh` with a disposable x86_64 emulator to exercise
+`bash scripts/smoke/packet.sh [path-to-apk]` with a disposable x86_64 emulator to exercise
 the packaged library. See [dependency licenses](main/src/main/assets/packet-stack-licenses.txt).
 The UI uses a UID-checked
 internal AIDL API; it does not depend on cross-process shared-preference caches.
