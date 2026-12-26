@@ -49,7 +49,7 @@ class MainActivity : BaseActivity() {
         disableToolbarElevation()
 
         if (phone) {
-            mPagerAdapter.addTab(R.string.home_connect, LocalProxyFragment::class.java)
+            mPagerAdapter.addTab(R.string.home_connect, ConnectFragment::class.java)
             mPagerAdapter.addTab(R.string.vpn_list_title, VPNProfileList::class.java)
             mPagerAdapter.addTab(R.string.home_activity, GraphFragment::class.java)
             mPagerAdapter.addTab(R.string.generalsettings, GeneralSettings::class.java)

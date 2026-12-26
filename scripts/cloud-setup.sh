@@ -15,12 +15,6 @@ def download(url, path, digest, algorithm='sha256'):
     if actual != digest:
         raise SystemExit(f'Checksum mismatch for {path.name}; remove that download and retry.')
 
-if not (base/'go/bin/go').exists():
-    archive=base/'go1.27.5.tar.gz'
-    download('https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz',archive,
-             '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91')
-    with tarfile.open(archive) as tf:
-        tf.extractall(base, filter='data')
 if not (jdk/'bin/javac').exists():
     archive=base/'jdk.tar.gz'
     download('https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.9%2B10/OpenJDK21U-jdk_x64_linux_hotspot_21.0.9_10.tar.gz',archive,
@@ -52,6 +46,15 @@ if not (base/'host-tools/bin/python').exists():
 subprocess.run([str(base/'host-tools/bin/pip'),'install','--disable-pip-version-check','swig==4.3.1'],check=True)
 PY
 source scripts/cloud-env.sh
+if ! command -v rustup >/dev/null; then
+    installer=/workspace/toolchains/rustup-init
+    curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o "$installer"
+    echo "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13  $installer" | sha256sum -c
+    chmod +x "$installer"
+    "$installer" -y --no-modify-path --default-toolchain 1.90.0 --profile minimal
+fi
+rustup toolchain install 1.90.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+(cd rust-core && cargo fetch --locked)
 mkdir -p "$ANDROID_USER_HOME" .local
 python3 - <<'PY'
 import os, subprocess

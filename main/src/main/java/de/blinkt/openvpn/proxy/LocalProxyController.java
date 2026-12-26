@@ -28,6 +28,11 @@ public final class LocalProxyController implements AutoCloseable {
     private ProxyServer server;
     private Network boundNetwork;
     private boolean packetActive;
+    private boolean rustListening;
+
+    private boolean running() {
+        return rustListening ? PacketTunnel.stat(0) >= 0 : server != null && server.isRunning();
+    }
 
     public synchronized ParcelFileDescriptor openPackets(String local, String dns, int mtu) {
         stop();
@@ -41,7 +46,7 @@ public final class LocalProxyController implements AutoCloseable {
 
     public synchronized void endSession() {
         onState(ConnectionStatus.LEVEL_NOTCONNECTED);
-        if (packetActive) PacketTunnel.stop();
+        if (packetActive) PacketTunnel.stop(true);
         packetActive = false;
         tunnelAddress = null;
     }
@@ -137,9 +142,13 @@ public final class LocalProxyController implements AutoCloseable {
         result.putInt("httpPort", preferences.getInt("httpPort", 10809));
         result.putBoolean("vpnActive", VpnStatus.isVPNActive() || connected);
         result.putString("level", level.name());
-        result.putString("status", !result.getBoolean("enabled") ? "disabled" : !error.isEmpty() ? "error" : !connected ? "disconnected" : server != null && server.isRunning() ? "running" : "waiting");
+        result.putString("status", !result.getBoolean("enabled") ? "disabled" : !error.isEmpty() ? "error" : !connected ? "disconnected" : running() ? "running" : "waiting");
         result.putString("error", error);
-        if (server != null) {
+        if (rustListening) {
+            result.putInt("connections", (int) PacketTunnel.stat(0));
+            result.putLong("uploaded", PacketTunnel.stat(1));
+            result.putLong("downloaded", PacketTunnel.stat(2));
+        } else if (server != null) {
             result.putInt("connections", server.activeConnections());
             result.putLong("uploaded", server.uploadedBytes());
             result.putLong("downloaded", server.downloadedBytes());
@@ -158,7 +167,7 @@ public final class LocalProxyController implements AutoCloseable {
             if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && matchesTunnel(candidate)) { vpn = candidate; break; }
         }
         if (!packets && vpn == null) { stop(); return; }
-        if ((packets || vpn.equals(boundNetwork)) && server != null && server.isRunning()) return;
+        if ((packets || vpn.equals(boundNetwork)) && running()) return;
         stop();
         final Network selected = vpn;
         try {
@@ -166,7 +175,12 @@ public final class LocalProxyController implements AutoCloseable {
                     preferences.getBoolean("socks", true) ? preferences.getInt("socksPort", 10808) : 0,
                     preferences.getBoolean("http", true) ? preferences.getInt("httpPort", 10809) : 0,
                     32, 300000);
-            server = new ProxyServer(config, packets ? PacketTunnel::connect : (host, port) -> connectViaVpn(selected, host, port));
+            if (packets) {
+                rustListening = PacketTunnel.listen(config.socksPort, config.httpPort);
+                if (!rustListening) throw new IOException("Rust listener startup failed");
+            } else {
+                server = new ProxyServer(config, (host, port) -> connectViaVpn(selected, host, port));
+            }
             boundNetwork = selected;
             error = "";
 
@@ -194,6 +208,10 @@ public final class LocalProxyController implements AutoCloseable {
     }
 
     private void stop() {
+        if (rustListening) {
+            PacketTunnel.stop(false);
+            rustListening = false;
+        }
         if (server != null) { server.close(); server = null; }
         boundNetwork = null;
     }

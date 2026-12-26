@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_brand">OpenVPN Proxy</string>
+    <string name="home_brand">OpenVPN Proxy 2</string>
     <string name="home_connect">Connect</string>
     <string name="home_activity">Activity</string>
     <string name="home_options">Connection options</string>

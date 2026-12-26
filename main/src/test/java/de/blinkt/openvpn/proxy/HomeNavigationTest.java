@@ -1,8 +1,7 @@
 package de.blinkt.openvpn.proxy;
 
 import android.app.Application;
-import android.view.View;
-import android.widget.RadioGroup;
+import androidx.compose.ui.platform.ComposeView;
 
 import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.tabs.TabLayout;
@@ -31,7 +30,7 @@ public class HomeNavigationTest {
         }
     }
 
-    @Test public void opensOnConnectAndExposesAdvancedControls() {
+    @Test public void opensOnComposeDashboardAndNavigates() {
         GlobalPreferences.setInstance(false, false, false);
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity home = controller.get();
@@ -39,12 +38,9 @@ public class HomeNavigationTest {
             assertEquals(4, tabs.getTabCount());
             ViewPager2 pager = home.findViewById(R.id.pager);
             assertEquals(0, pager.getCurrentItem());
-            assertEquals(View.GONE, home.findViewById(R.id.advanced_controls).getVisibility());
-            home.findViewById(R.id.expand_options).performClick();
-            assertEquals(View.VISIBLE, home.findViewById(R.id.advanced_controls).getVisibility());
-            ((RadioGroup) home.findViewById(R.id.mode)).check(R.id.proxy_only);
-            assertEquals(View.VISIBLE, home.findViewById(R.id.proxy_options).getVisibility());
-            assertEquals(View.GONE, home.findViewById(R.id.proxy_enabled).getVisibility());
+            ComposeView connect = home.findViewById(R.id.connect_compose);
+            assertNotNull(connect);
+            assertTrue(connect.getHasComposition());
             tabs.getTabAt(1).select();
             assertEquals(1, pager.getCurrentItem());
             tabs.getTabAt(2).select();

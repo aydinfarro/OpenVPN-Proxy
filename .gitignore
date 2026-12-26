@@ -36,3 +36,4 @@ test.local.conf
 artifacts/
 *.keystore
 *.jks
+/rust-core/target/

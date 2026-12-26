@@ -4,6 +4,7 @@
   -->
 <resources>
     <string name="app">OpenVPN Proxy</string>
+    <string name="rust_app_name" translatable="false">OpenVPN Proxy 2</string>
     <string name="address">Server Address:</string>
     <string name="port">Server Port:</string>
     <string name="location">Location</string>

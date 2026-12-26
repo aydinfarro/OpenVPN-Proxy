@@ -9,25 +9,17 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Connect** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
-## Download the Android test build
+## Android 2.0 Rust alpha
 
-[Download OpenVPN Proxy 0.4.0 APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v0.4.0/OpenVPN-Proxy-0.4.0-debug.apk)
-([GitHub release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0) → **Assets** → **OpenVPN-Proxy-0.4.0-debug.apk**).
+[Download the signed test APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-alpha01/OpenVPN-Proxy-2.0.0-alpha01-debug.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-alpha01) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
 
-This debug build requires 64-bit Android 7.0 or later (ARM64 or x86_64).
-Source is available at [v0.4.0](https://github.com/aydinfarro/OpenVPN-Proxy/tree/v0.4.0).
-The APK signature was verified. All 54 JVM tests and the Go tunnel tests passed. Live provider testing is pending.
+Install **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. The alpha has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
 
-SHA-256 `344f726876b2b7655746c7156091fdf2bf85da369afaca63f9a07ab668e975d0`
+SHA-256 `c32c42fabccc3325fa69199ca67f6833b62058a13e1158e034b00cdc9b62da5a`
 
-## Interface preview
+This development branch replaces the Go packet stack with Rust and smoltcp. The phone's Connect screen uses Kotlin and Jetpack Compose. Profile editing, Activity, Settings, Android VPN integration, the Quick Settings tile and OpenVPN 2/3 are retained. The standalone SOCKS5 and HTTP listeners, DNS and byte counters run in Rust. VPN mode's optional local listeners use the existing Java adapter bound to Android's VPN network.
 
-<p>
-  <img src="doc/home-light.png" width="270" alt="Connect screen with a VPN profile in light mode">
-  <img src="doc/home-dark.png" width="270" alt="Proxy mode and local addresses in dark mode">
-</p>
-
-These Android layout previews use a sample profile. Use **Connection options** to edit ports and login preferences. **Profiles** manages servers, **Activity** shows traffic, and **Settings** contains app preferences. The top menu includes FAQ and About.
+This alpha needs testing with your own provider. The Rust resolver uses UDP DNS inside the tunnel and currently chooses the first returned address. Large DNS replies requiring TCP and destinations requiring a different answer may fail. There is no system DNS fallback for proxy requests.
 
 ## Use on your phone
 
@@ -117,16 +109,18 @@ If the ports were changed, use the saved numbers shown in the app.
 Clone with native source dependencies:
 
 ```sh
-git clone --recurse-submodules https://github.com/aydinfarro/OpenVPN-Proxy.git
+git clone --branch v2-rust --recurse-submodules https://github.com/aydinfarro/OpenVPN-Proxy.git
 cd OpenVPN-Proxy
 ```
 
-Build on Linux x86_64 with Go 1.27.5, JDK 21, Android SDK command-line tools, SWIG 4.3.1, and the packages
+Build on Linux x86_64 with Rust 1.90.0 (rustup), JDK 21, Android SDK command-line tools, SWIG 4.3.1, and the packages
 installed by `scripts/setup-android.sh`. SDK/NDK downloads retain Google's license
 and integrity checks. Set `ANDROID_HOME` and have `sdkmanager`, `swig`, and Java on
 `PATH`; Android Studio can also open the root project.
 
 ```sh
+rustup toolchain install 1.90.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+(cd rust-core && cargo test --locked)
 ./scripts/setup-android.sh
 ./gradlew :proxy-core:test :main:testUiOvpn23DebugUnitTest
 ./gradlew :main:assembleUiOvpn23Debug
@@ -160,9 +154,13 @@ half-close, protocol rejection, failed VPN connector behavior, bind rollback, an
 shutdown. No VPN credentials or external endpoints are used by these tests.
 
 `LocalProxyController` runs inside the existing `OpenVPNService`, owns the local
-listeners and persists settings. The Go library in `netstack` uses gVisor for
-userspace IP, TCP and UDP. Run `(cd netstack && go test -race ./...)` for the
-paired IPv4/IPv6 packet and DNS tests. See [dependency licenses](main/src/main/assets/packet-stack-licenses.txt). The UI uses a UID-checked
+listeners and persists settings. The Rust static library is linked with a small JNI bridge in
+`scripts/packet-stack.sh`. A bounded poll loop handles proxy sessions over the
+private packet socket. Run `(cd rust-core && cargo test --locked)` for the
+paired IPv4 and IPv6, protocol and DNS tests. After building, run
+`bash scripts/smoke/packet.sh` with a disposable x86_64 emulator to exercise
+the packaged library. See [dependency licenses](main/src/main/assets/packet-stack-licenses.txt).
+The UI uses a UID-checked
 internal AIDL API; it does not depend on cross-process shared-preference caches.
 No additional foreground service is needed. Native OpenVPN protocol and crypto
 implementations are unchanged. Existing upstream tests exercise profile parsing,

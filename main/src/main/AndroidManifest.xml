@@ -23,7 +23,7 @@
         android:appCategory="productivity"
         android:icon="@drawable/ic_proxy"
         android:roundIcon="@drawable/ic_proxy"
-        android:label="@string/app"
+        android:label="@string/rust_app_name"
         android:supportsRtl="true"
         android:theme="@style/blinkt"
         tools:ignore="UnusedAttribute">

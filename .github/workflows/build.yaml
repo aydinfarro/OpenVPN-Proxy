@@ -14,11 +14,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: netstack/go.mod
-          cache-dependency-path: netstack/go.sum
-      - run: cd netstack && go test ./...
+      - name: Install Rust and run proxy tests
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+          cd rust-core && cargo test --locked
       - name: Install SWIG
         run: pipx install swig==4.3.1
       - name: Prepare SDK

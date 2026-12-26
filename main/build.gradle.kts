@@ -9,6 +9,7 @@ import org.gradle.api.tasks.TaskProvider
 
 plugins {
     alias(libs.plugins.android.application)
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
 }
 
 fun obtainTestBuildType(): String {
@@ -24,6 +25,7 @@ android {
     sourceSets.getByName("main").jniLibs.srcDir("build/packetLibs")
     buildFeatures {
         aidl = true
+        compose = true
         buildConfig = true
     }
     namespace = "de.blinkt.openvpn"
@@ -34,12 +36,12 @@ android {
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
-        applicationId = "io.github.aydinfarro.openvpnproxy"
+        applicationId = "io.github.aydinfarro.openvpnproxy.rust"
         minSdk = 24
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 200
+        versionName = "2.0.0-alpha01"
         ndk {
             abiFilters += (project.findProperty("abis")?.toString() ?: "arm64-v8a,x86_64").split(",")
         }
@@ -281,6 +283,9 @@ dependencies {
 
     uiImplementation(libs.android.view.material)
     uiImplementation(libs.androidx.activity)
+    uiImplementation("androidx.compose.material3:material3:1.4.0")
+    uiImplementation("androidx.compose.ui:ui:1.9.4")
+    uiImplementation("androidx.compose.foundation:foundation:1.9.4")
     uiImplementation(libs.androidx.activity.ktx)
     uiImplementation(libs.androidx.appcompat)
     uiImplementation(libs.androidx.cardview)
@@ -324,7 +329,7 @@ tasks.configureEach {
 }
 
 val buildPacketStack by tasks.registering(Exec::class) {
-    inputs.dir(rootProject.file("netstack"))
+    inputs.files(rootProject.fileTree("rust-core") { exclude("target/**") })
     inputs.file(rootProject.file("scripts/packet-stack.sh"))
     outputs.dir(layout.buildDirectory.dir("packetLibs"))
     commandLine("bash", rootProject.file("scripts/packet-stack.sh"))
