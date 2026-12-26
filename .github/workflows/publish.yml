@@ -1,0 +1,18 @@
+name: Attach verified v2.0.0-alpha01 Android APK
+on:
+  push:
+    branches: [publish-apk-2.0.0-alpha01]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify the existing signed build
+        run: |
+          curl -fsSLo OpenVPN-Proxy-2.0.0-alpha01-debug.apk https://raw.githubusercontent.com/aydinfarro/OpenVPN-Proxy/7888173ef7666373b79c45d5547b5252e5c3d791/OpenVPN-Proxy-2.0.0-alpha01-debug.apk
+          echo 'c32c42fabccc3325fa69199ca67f6833b62058a13e1158e034b00cdc9b62da5a  OpenVPN-Proxy-2.0.0-alpha01-debug.apk' | sha256sum --check
+      - name: Attach APK to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v2.0.0-alpha01 OpenVPN-Proxy-2.0.0-alpha01-debug.apk --repo aydinfarro/OpenVPN-Proxy
