@@ -36,7 +36,7 @@ impl Wire {
             failed: false,
         }
     }
-    fn flush(&mut self) {
+    pub(super) fn flush(&mut self) {
         if self.pending != 0 {
             send_packet(&self.fd, &self.tx, &mut self.pending, &mut self.failed);
         }

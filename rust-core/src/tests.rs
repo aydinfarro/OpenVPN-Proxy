@@ -120,6 +120,7 @@ fn exchange(local: &str, server: &str, http: bool) {
             "server did not receive data"
         );
         let now = smoltcp::time::Instant::from_millis(start.elapsed().as_millis() as i64);
+        peer.wire.flush();
         peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
         let s = peer.sockets.get_mut::<tcp::Socket>(h);
         if s.recv_queue() >= 4 {
@@ -127,6 +128,7 @@ fn exchange(local: &str, server: &str, http: bool) {
             s.recv_slice(&mut b).unwrap();
             assert_eq!(&b, b"ping");
             s.send_slice(b"pong").unwrap();
+            peer.wire.flush();
             peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
             break;
         }
@@ -141,14 +143,14 @@ fn exchange(local: &str, server: &str, http: bool) {
     let mut out = vec![0; expected.len()];
     client.read_exact(&mut out).unwrap();
     assert_eq!(out, expected);
-    assert_eq!(
-        t.worker.as_ref().unwrap().stats[1].load(Ordering::Relaxed),
-        4
-    );
-    assert_eq!(
-        t.worker.as_ref().unwrap().stats[2].load(Ordering::Relaxed),
-        4
-    );
+    // read_exact can wake up before the worker records the successful write.
+    let stats = &t.worker.as_ref().unwrap().stats;
+    let deadline = Instant::now() + Duration::from_secs(1);
+    while stats[2].load(Ordering::Relaxed) < 4 && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(stats[1].load(Ordering::Relaxed), 4);
+    assert_eq!(stats[2].load(Ordering::Relaxed), 4);
 }
 #[test]
 fn socks_ipv4() {
@@ -204,11 +206,9 @@ fn tunnel_dns_answer_selects_tcp_destination() {
 }
 
 // A synthetic path: the far end services its TCP stack at fixed intervals.
-fn bulk_download(bytes: usize, interval: Duration) -> Duration {
+fn bulk_download(bytes: usize, interval: Duration, capacity: libc::c_int) -> Duration {
     use std::os::fd::AsRawFd;
     let (mut t, fd) = Tunnel::create("10.0.0.1", "", 1500).unwrap();
-    // The test peer needs enough room for a burst between service intervals.
-    let capacity: libc::c_int = 1024 * 1024;
     assert_eq!(
         unsafe {
             libc::setsockopt(
@@ -249,6 +249,7 @@ fn bulk_download(bytes: usize, interval: Duration) -> Duration {
     while !receiver.is_finished() {
         assert!(start.elapsed() < Duration::from_secs(15));
         let now = smoltcp::time::Instant::from_millis(start.elapsed().as_millis() as i64);
+        peer.wire.flush();
         peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
         let s = peer.sockets.get_mut::<tcp::Socket>(h);
         if s.can_send() && sent < bytes {
@@ -277,7 +278,7 @@ fn bulk_download(bytes: usize, interval: Duration) -> Duration {
 #[ignore = "timing benchmark, run separately with --release --ignored --nocapture"]
 fn throughput() {
     for _ in 0..5 {
-        let elapsed = bulk_download(4 * 1024 * 1024, Duration::from_millis(12));
+        let elapsed = bulk_download(4 * 1024 * 1024, Duration::from_millis(12), 1024 * 1024);
         println!(
             "4 MiB download: {:.2} MiB/s ({elapsed:?})",
             4.0 / elapsed.as_secs_f64()
@@ -303,7 +304,8 @@ fn repeated_stop_rebinds_ports_and_closes_clients() {
 
 #[test]
 fn multi_window_integrity() {
-    bulk_download(1024 * 1024, Duration::from_millis(2));
+    // Force the peer to retry writes even on hosts with large default socket buffers.
+    bulk_download(1024 * 1024, Duration::from_millis(2), 32768);
 }
 
 #[test]
@@ -337,6 +339,7 @@ fn pipelined_upload_survives_half_close() {
     while !sender.is_finished() {
         assert!(start.elapsed() < Duration::from_secs(10));
         let now = smoltcp::time::Instant::from_millis(start.elapsed().as_millis() as i64);
+        peer.wire.flush();
         peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
         let s = peer.sockets.get_mut::<tcp::Socket>(h);
         while s.can_recv() {
