@@ -40,8 +40,8 @@ android {
         minSdk = 24
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 202
-        versionName = "2.0.0-rc01"
+        versionCode = 203
+        versionName = "2.0.0-rc02"
         ndk {
             abiFilters += (project.findProperty("abis")?.toString() ?: "arm64-v8a,x86_64").split(",")
         }

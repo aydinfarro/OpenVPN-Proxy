@@ -9,15 +9,15 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Connect** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
-## Android 2.0 release candidate 1
+## Android 2.0 RC2 compatibility build
 
-[Download the signed Android APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-rc01/OpenVPN-Proxy-2.0.0-rc01.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc01) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
+[Download the signed Android APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-rc02/OpenVPN-Proxy-2.0.0-rc02.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc02) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
 
-Already using OpenVPN Proxy 2 alpha01 or alpha02? Install this APK over it to keep your profiles and preferences. This is a non-debuggable release build signed with the same development certificate for updates. Production distribution needs a separate private signing key.
+If Android rejected RC1 as an invalid package, download RC2 to **Downloads** and open the new file from the phone’s file manager. Keep your existing installation and profiles. RC2 keeps RC1’s features and returns to the debug build variant used by alpha02. It uses the same development signing certificate with a higher version code. This is a debuggable compatibility build for testing.
 
 For a fresh install, add **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. OpenVPN Proxy 2 has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
 
-SHA-256 `28d08d98cece75a9272a8958a5c60f5d08324432b30275e103c118b9e59c4054`
+SHA-256 `67ac3ee4a00463d601471d129e19b6503619917446785dcff15add5aebec5db6`
 
 This development branch replaces the Go packet stack with Rust and smoltcp. The phone's Connect screen uses Kotlin and Jetpack Compose. Profile editing, Activity, Settings, Android VPN integration, the Quick Settings tile and OpenVPN 2/3 are retained. The standalone SOCKS5 and HTTP listeners, DNS and byte counters run in Rust. VPN mode's optional local listeners use the existing Java adapter bound to Android's VPN network.
 
@@ -191,3 +191,8 @@ with the upstream linking exceptions/additional terms. Corresponding source,
 including this fork's changes and pinned native dependencies, must accompany
 distribution as required by those licenses. The original documentation remains
 in [README.upstream.md](README.upstream.md).
+
+
+## Check an Android upgrade
+
+Run `scripts/smoke/upgrade.sh previous.apk update.apk` on a disposable Android emulator with Android SDK Build Tools 36.0.0. The script verifies both APKs, checks package and signing identity, installs both in order without clearing data and starts the app. A failed installation prints the Android package manager error.
