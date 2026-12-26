@@ -34,4 +34,6 @@ install_apk() {
 }
 install_apk "$1" "$before"
 install_apk "$2" "$after"
-adb -e shell am start -W -n "$package/de.blinkt.openvpn.activities.MainActivity"
+launch=$(adb -e shell am start -W -n "$package/de.blinkt.openvpn.activities.MainActivity")
+printf "%s\n" "$launch"
+grep -q "^Status: ok" <<< "$launch"
