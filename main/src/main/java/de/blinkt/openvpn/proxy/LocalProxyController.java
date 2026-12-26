@@ -112,6 +112,16 @@ public final class LocalProxyController implements AutoCloseable {
             if (values.getBoolean("enabled") && !socks && !http) throw new IllegalArgumentException("Enable SOCKS5 or HTTP.");
             boolean proxyOnly = values.getBoolean("proxyOnly");
             if ((connected || VpnStatus.isVPNActive()) && proxyOnly != isProxyOnly()) throw new IllegalArgumentException("Disconnect the VPN before changing routing mode.");
+            // A login preference or a repeated Save must not drop live TCP sessions.
+            if (proxyOnly == isProxyOnly()
+                    && values.getBoolean("enabled") == preferences.getBoolean("enabled", false)
+                    && socks == preferences.getBoolean("socks", true)
+                    && http == preferences.getBoolean("http", true)
+                    && socksPort == preferences.getInt("socksPort", 10808)
+                    && httpPort == preferences.getInt("httpPort", 10809)) {
+                if (!running()) reconcile();
+                return snapshot();
+            }
             if (!preferences.edit()
                     .putBoolean("enabled", values.getBoolean("enabled"))
                     .putBoolean("socks", socks).putBoolean("http", http)

@@ -94,10 +94,7 @@ impl Tunnel {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let engine = Engine::new(
-            Wire {
-                fd: self.wire.try_clone()?,
-                mtu: self.mtu,
-            },
+            Wire::new(self.wire.try_clone()?, self.mtu),
             &self.local,
             &self.dns,
         )?;

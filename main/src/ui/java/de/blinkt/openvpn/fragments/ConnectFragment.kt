@@ -74,12 +74,15 @@ class ConnectFragment : Fragment() {
     }
     private val poll = object : Runnable {
         override fun run() {
-            if (!bound || view == null) return
+            if (!bound || !isResumed || view == null) return
             try {
                 val fresh = service?.localProxyStatus ?: return
                 if (status == null || fresh.getBoolean("vpnActive") && status?.getBoolean("vpnActive") != true)
                     options = Options.read(fresh)
-                status = fresh
+                // Binder returns a new Bundle each time. Avoid recomposing idle screens.
+                val previous = status
+                if (previous == null || previous.size() != fresh.size() ||
+                    fresh.keySet().any { previous[it] != fresh[it] }) status = fresh
                 if (fresh.getBoolean("vpnActive")) {
                     val id = VpnStatus.getLastConnectedVPNProfile()
                     if (id != null && id != selected?.getUUIDString())
@@ -113,11 +116,18 @@ class ConnectFragment : Fragment() {
         status = null
         super.onStop()
     }
+    override fun onPause() {
+        handler.removeCallbacks(poll)
+        super.onPause()
+    }
     override fun onResume() {
         super.onResume()
         profiles = ProfileManager.getInstance(requireContext()).profiles.sortedBy { it.name.lowercase() }
         val id = selected?.getUUIDString() ?: prefs.getString("profile", "")
-        select(profiles.find { it.getUUIDString() == id } ?: profiles.firstOrNull())
+        val current = profiles.find { it.getUUIDString() == id } ?: profiles.firstOrNull()
+        if (selected?.getUUIDString() != current?.getUUIDString()) select(current) else selected = current
+        handler.removeCallbacks(poll)
+        poll.run()
     }
     private fun select(profile: VpnProfile?) {
         selected = profile

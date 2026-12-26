@@ -11,15 +11,23 @@ be installed beside the upstream app. Proxy mode does not occupy Android’s VPN
 
 ## Android 2.0 Rust alpha
 
-[Download the signed test APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-alpha01/OpenVPN-Proxy-2.0.0-alpha01-debug.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-alpha01) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
+[Download the signed test APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-alpha02/OpenVPN-Proxy-2.0.0-alpha02-debug.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-alpha02) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
 
-Install **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. The alpha has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
+Already using alpha01? Install this APK over it to keep your profiles and preferences.
 
-SHA-256 `c32c42fabccc3325fa69199ca67f6833b62058a13e1158e034b00cdc9b62da5a`
+For a fresh install, add **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. The alpha has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
+
+SHA-256 `80a606a26868f13ef840d2891829e40c0f9f2b16ea452990cd5e5199e9639d5c`
 
 This development branch replaces the Go packet stack with Rust and smoltcp. The phone's Connect screen uses Kotlin and Jetpack Compose. Profile editing, Activity, Settings, Android VPN integration, the Quick Settings tile and OpenVPN 2/3 are retained. The standalone SOCKS5 and HTTP listeners, DNS and byte counters run in Rust. VPN mode's optional local listeners use the existing Java adapter bound to Android's VPN network.
 
-This alpha needs testing with your own provider. The Rust resolver uses UDP DNS inside the tunnel and currently chooses the first returned address. Large DNS replies requiring TCP and destinations requiring a different answer may fail. There is no system DNS fallback for proxy requests.
+The Rust proxy reuses packet buffers and retries writes when OpenVPN is busy. If a TCP connection stalls, the proxy can try another address from the tunnel DNS response before forwarding any user data. Saving unchanged proxy settings keeps existing connections open. The Connect screen stops polling when paused.
+
+In a local SOCKS5 benchmark, median download throughput rose from 3.59 to 14.88 MiB/s across five 4 MiB transfers per version. The simulated peer ran every 12 ms. This measures the packet stack only. Phone performance depends on the network, encryption and provider. Larger TCP buffers add up to 12 MiB across 32 simultaneous connections.
+
+Run the synthetic benchmark from `rust-core` with `cargo test --release --locked throughput -- --ignored --nocapture`. The timing test runs separately from the correctness tests.
+
+DNS uses UDP inside the tunnel with up to four addresses per query. Large replies requiring TCP may fail. There is no system DNS fallback for proxy requests.
 
 ## Use on your phone
 

@@ -85,7 +85,7 @@ fn rejects_udp_and_password_only() {
 fn exchange(local: &str, server: &str, http: bool) {
     let (mut t, fd) = Tunnel::create(local, "", 1500).unwrap();
     let ip = server.parse::<IpAddr>().unwrap();
-    let mut peer = Engine::new(Wire { fd, mtu: 1500 }, &[ip], &[]).unwrap();
+    let mut peer = Engine::new(Wire::new(fd, 1500), &[ip], &[]).unwrap();
     let mut sock = tcp::Socket::new(
         tcp::SocketBuffer::new(vec![0; 65535]),
         tcp::SocketBuffer::new(vec![0; 65535]),
@@ -173,10 +173,11 @@ fn tunnel_dns_answer_selects_tcp_destination() {
     let mut buf = [0; 1500];
     let n = wire.recv(&mut buf).unwrap();
     let mut reply = buf[..n].to_vec();
-    // In-memory DNS peer returning one A record for the original question.
+    // The first address never replies. A new SYN must use the second address.
     reply.extend([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 10, 1, 0, 7]);
+    reply.extend([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 10, 1, 0, 8]);
     reply[30..32].copy_from_slice(&[0x81, 0x80]);
-    reply[34..36].copy_from_slice(&[0, 1]);
+    reply[34..36].copy_from_slice(&[0, 2]);
     reply[12..16].copy_from_slice(&buf[16..20]);
     reply[16..20].copy_from_slice(&buf[12..16]);
     reply[20..22].copy_from_slice(&buf[22..24]);
@@ -192,4 +193,166 @@ fn tunnel_dns_answer_selects_tcp_destination() {
     assert_eq!(buf[9], 6);
     assert_eq!(&buf[16..20], &[10, 1, 0, 7]);
     assert_eq!(&buf[22..24], &[1, 187]);
+    let start = Instant::now();
+    wire.set_read_timeout(Some(Duration::from_secs(6))).unwrap();
+    while buf[19] != 8 {
+        assert!(start.elapsed() < Duration::from_secs(6));
+        wire.recv(&mut buf).unwrap();
+    }
+    assert_eq!(&buf[16..20], &[10, 1, 0, 8]);
+    assert_eq!(buf[33] & 2, 2);
+}
+
+// A synthetic path: the far end services its TCP stack at fixed intervals.
+fn bulk_download(bytes: usize, interval: Duration) -> Duration {
+    use std::os::fd::AsRawFd;
+    let (mut t, fd) = Tunnel::create("10.0.0.1", "", 1500).unwrap();
+    // The test peer needs enough room for a burst between service intervals.
+    let capacity: libc::c_int = 1024 * 1024;
+    assert_eq!(
+        unsafe {
+            libc::setsockopt(
+                fd.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_SNDBUF,
+                (&capacity as *const libc::c_int).cast(),
+                std::mem::size_of_val(&capacity) as _,
+            )
+        },
+        0
+    );
+    let ip = "10.0.0.2".parse::<IpAddr>().unwrap();
+    let mut peer = Engine::new(Wire::new(fd, 1500), &[ip], &[]).unwrap();
+    let mut sock = tcp::Socket::new(
+        tcp::SocketBuffer::new(vec![0; 65535]),
+        tcp::SocketBuffer::new(vec![0; 512 * 1024]),
+    );
+    sock.listen((IpAddress::from(ip), 443)).unwrap();
+    let h = peer.sockets.add(sock);
+    let port = free_port();
+    t.listen(port, 0).unwrap();
+    let mut client = connect(port);
+    let payload: Vec<u8> = (0..bytes).map(|i| (i % 251) as u8).collect();
+    let receiver = thread::spawn(move || {
+        client
+            .write_all(&[5, 1, 0, 5, 1, 0, 1, 10, 0, 0, 2, 1, 187])
+            .unwrap();
+        let mut reply = [0; 12];
+        client.read_exact(&mut reply).unwrap();
+        assert_eq!(&reply[2..], protocol::socks(0));
+        let mut data = vec![0; bytes];
+        client.read_exact(&mut data).unwrap();
+        data
+    });
+    let start = Instant::now();
+    let mut sent = 0;
+    while !receiver.is_finished() {
+        assert!(start.elapsed() < Duration::from_secs(15));
+        let now = smoltcp::time::Instant::from_millis(start.elapsed().as_millis() as i64);
+        peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
+        let s = peer.sockets.get_mut::<tcp::Socket>(h);
+        if s.can_send() && sent < bytes {
+            sent += s.send_slice(&payload[sent..]).unwrap();
+            peer.iface
+                .poll_egress(now, &mut peer.wire, &mut peer.sockets);
+        }
+        // smoltcp emits one segment per egress pass. Drain one full window per tick.
+        for _ in 0..400 {
+            if peer
+                .iface
+                .poll_egress(now, &mut peer.wire, &mut peer.sockets)
+                == smoltcp::iface::PollResult::None
+            {
+                break;
+            }
+        }
+        thread::sleep(interval);
+    }
+    let elapsed = start.elapsed();
+    assert_eq!(receiver.join().unwrap().as_slice(), payload.as_slice());
+    elapsed
+}
+
+#[test]
+#[ignore = "timing benchmark, run separately with --release --ignored --nocapture"]
+fn throughput() {
+    for _ in 0..5 {
+        let elapsed = bulk_download(4 * 1024 * 1024, Duration::from_millis(12));
+        println!(
+            "4 MiB download: {:.2} MiB/s ({elapsed:?})",
+            4.0 / elapsed.as_secs_f64()
+        );
+    }
+}
+
+#[test]
+fn repeated_stop_rebinds_ports_and_closes_clients() {
+    let (mut t, _wire) = Tunnel::create("10.2.0.2", "", 1500).unwrap();
+    let port = free_port();
+    for _ in 0..50 {
+        t.listen(port, 0).unwrap();
+        let mut c = connect(port);
+        c.write_all(&[5, 1, 0]).unwrap();
+        let mut reply = [0; 2];
+        c.read_exact(&mut reply).unwrap();
+        assert_eq!(reply, [5, 0]);
+        t.worker = None;
+        assert_eq!(c.read(&mut reply).unwrap(), 0);
+    }
+}
+
+#[test]
+fn multi_window_integrity() {
+    bulk_download(1024 * 1024, Duration::from_millis(2));
+}
+
+#[test]
+fn pipelined_upload_survives_half_close() {
+    let (mut t, fd) = Tunnel::create("10.0.0.1", "", 1500).unwrap();
+    let ip = "10.0.0.2".parse::<IpAddr>().unwrap();
+    let mut peer = Engine::new(Wire::new(fd, 1500), &[ip], &[]).unwrap();
+    let mut sock = tcp::Socket::new(
+        tcp::SocketBuffer::new(vec![0; 32768]),
+        tcp::SocketBuffer::new(vec![0; 4096]),
+    );
+    sock.listen((IpAddress::from(ip), 443)).unwrap();
+    let h = peer.sockets.add(sock);
+    let port = free_port();
+    t.listen(0, port).unwrap();
+    let mut client = connect(port);
+    let payload: Vec<u8> = (0..1024 * 1024).map(|i| (i % 251) as u8).collect();
+    let mut request = b"CONNECT 10.0.0.2:443 HTTP/1.1\r\n\r\n".to_vec();
+    request.extend_from_slice(&payload);
+    let sender = thread::spawn(move || {
+        client.write_all(&request).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+        let reply = b"HTTP/1.1 200 Connection Established\r\n\r\nok";
+        let mut data = vec![0; reply.len()];
+        client.read_exact(&mut data).unwrap();
+        assert_eq!(&data, reply);
+    });
+    let start = Instant::now();
+    let mut received = Vec::new();
+    let mut replied = false;
+    while !sender.is_finished() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        let now = smoltcp::time::Instant::from_millis(start.elapsed().as_millis() as i64);
+        peer.iface.poll(now, &mut peer.wire, &mut peer.sockets);
+        let s = peer.sockets.get_mut::<tcp::Socket>(h);
+        while s.can_recv() {
+            s.recv(|buf| {
+                received.extend_from_slice(buf);
+                (buf.len(), ())
+            })
+            .unwrap();
+        }
+        if !replied && s.state() == tcp::State::CloseWait {
+            assert_eq!(s.send_slice(b"ok").unwrap(), 2);
+            replied = true;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    sender.join().unwrap();
+    assert_eq!(received.len(), payload.len());
+    assert!(received == payload);
 }
