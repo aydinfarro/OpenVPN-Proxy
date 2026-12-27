@@ -1,4 +1,5 @@
 mod engine;
+mod filter;
 mod protocol;
 
 use engine::{Engine, Stats, Wire};
@@ -76,7 +77,11 @@ impl Tunnel {
             fd,
         ))
     }
+    #[cfg(test)]
     fn listen(&mut self, socks: i32, http: i32) -> io::Result<()> {
+        self.listen_filtered(socks, http, false)
+    }
+    fn listen_filtered(&mut self, socks: i32, http: i32, filter: bool) -> io::Result<()> {
         self.worker = None;
         let mut listeners = vec![];
         for (port, protocol) in [(socks, Protocol::Greeting), (http, Protocol::Http)] {
@@ -93,11 +98,12 @@ impl Tunnel {
         if listeners.is_empty() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        let engine = Engine::new(
+        let mut engine = Engine::new(
             Wire::new(self.wire.try_clone()?, self.mtu),
             &self.local,
             &self.dns,
         )?;
+        engine.filter_ads = filter;
         let (tx, rx) = UnixDatagram::pair()?;
         let stats = Arc::new(Stats::default());
         let counters = stats.clone();
@@ -130,12 +136,12 @@ unsafe extern "C" fn packet_start(local: *const c_char, dns: *const c_char, mtu:
     fd.into_raw_fd()
 }
 #[no_mangle]
-extern "C" fn packet_listen(socks: i32, http: i32) -> i32 {
+extern "C" fn packet_listen(socks: i32, http: i32, filter: i32) -> i32 {
     TUNNEL
         .lock()
         .unwrap()
         .as_mut()
-        .is_some_and(|t| t.listen(socks, http).is_ok()) as i32
+        .is_some_and(|t| t.listen_filtered(socks, http, filter != 0).is_ok()) as i32
 }
 #[no_mangle]
 extern "C" fn packet_stop(all: i32) {

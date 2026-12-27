@@ -91,6 +91,10 @@ public final class LocalProxyController implements AutoCloseable {
         connectivity.registerNetworkCallback(request, callback);
     }
 
+    public synchronized AdFilter adFilter() {
+        return AdFilter.valueOf(preferences.getString("adFilter", AdFilter.OFF.name()));
+    }
+
     public synchronized boolean isProxyOnly() { return preferences.getBoolean("proxyOnly", false); }
 
     public synchronized void onState(ConnectionStatus state) {
@@ -111,9 +115,14 @@ public final class LocalProxyController implements AutoCloseable {
             new ProxyConfig(socksPort, httpPort, 32, 300000);
             if (values.getBoolean("enabled") && !socks && !http) throw new IllegalArgumentException("Enable SOCKS5 or HTTP.");
             boolean proxyOnly = values.getBoolean("proxyOnly");
+            AdFilter filter = AdFilter.valueOf(values.getString("adFilter", adFilter().name()));
+            if (!proxyOnly && filter == AdFilter.LOCAL)
+                throw new IllegalArgumentException("Local filtering requires Proxy mode.");
+            if ((connected || packetActive || VpnStatus.isVPNActive()) && filter != adFilter())
+                throw new IllegalArgumentException("Disconnect before changing ad blocking.");
             if ((connected || VpnStatus.isVPNActive()) && proxyOnly != isProxyOnly()) throw new IllegalArgumentException("Disconnect the VPN before changing routing mode.");
             // A login preference or a repeated Save must not drop live TCP sessions.
-            if (proxyOnly == isProxyOnly()
+            if (filter == adFilter() && proxyOnly == isProxyOnly()
                     && values.getBoolean("enabled") == preferences.getBoolean("enabled", false)
                     && socks == preferences.getBoolean("socks", true)
                     && http == preferences.getBoolean("http", true)
@@ -125,6 +134,7 @@ public final class LocalProxyController implements AutoCloseable {
             if (!preferences.edit()
                     .putBoolean("enabled", values.getBoolean("enabled"))
                     .putBoolean("socks", socks).putBoolean("http", http)
+                    .putString("adFilter", filter.name())
                     .putBoolean("proxyOnly", proxyOnly)
                     .putInt("socksPort", socksPort).putInt("httpPort", httpPort).commit()) {
                 return failure("Could not save proxy settings.");
@@ -147,6 +157,7 @@ public final class LocalProxyController implements AutoCloseable {
         result.putBoolean("enabled", preferences.getBoolean("enabled", false));
         result.putBoolean("socks", preferences.getBoolean("socks", true));
         result.putBoolean("http", preferences.getBoolean("http", true));
+        result.putString("adFilter", adFilter().name());
         result.putBoolean("proxyOnly", isProxyOnly());
         result.putInt("socksPort", preferences.getInt("socksPort", 10808));
         result.putInt("httpPort", preferences.getInt("httpPort", 10809));
@@ -156,6 +167,7 @@ public final class LocalProxyController implements AutoCloseable {
         result.putString("error", error);
         if (rustListening) {
             result.putInt("connections", (int) PacketTunnel.stat(0));
+            if (adFilter() == AdFilter.LOCAL) result.putLong("blocked", Math.max(0, PacketTunnel.stat(3)));
             result.putLong("uploaded", PacketTunnel.stat(1));
             result.putLong("downloaded", PacketTunnel.stat(2));
         } else if (server != null) {
@@ -186,7 +198,7 @@ public final class LocalProxyController implements AutoCloseable {
                     preferences.getBoolean("http", true) ? preferences.getInt("httpPort", 10809) : 0,
                     32, 300000);
             if (packets) {
-                rustListening = PacketTunnel.listen(config.socksPort, config.httpPort);
+                rustListening = PacketTunnel.listen(config.socksPort, config.httpPort, adFilter() == AdFilter.LOCAL);
                 if (!rustListening) throw new IOException("Rust listener startup failed");
             } else {
                 server = new ProxyServer(config, (host, port) -> connectViaVpn(selected, host, port));

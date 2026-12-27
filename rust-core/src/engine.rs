@@ -16,7 +16,7 @@ use std::{
     },
 };
 
-pub type Stats = [AtomicU64; 3];
+pub type Stats = [AtomicU64; 4];
 // A single outstanding datagram provides backpressure without an unbounded queue.
 // Do not give smoltcp a new TX token until OpenVPN has accepted the previous one.
 pub struct Wire {
@@ -120,6 +120,7 @@ impl Device for Wire {
 const WINDOW: usize = 256 * 1024;
 const LARGE_WINDOWS: usize = 8;
 pub struct Engine {
+    pub filter_ads: bool,
     pub wire: Wire,
     pub iface: Interface,
     pub sockets: SocketSet<'static>,
@@ -233,6 +234,7 @@ impl Engine {
             v4,
             v6,
             large_windows: 0,
+            filter_ads: false,
             next: 49152 + (u16::from_ne_bytes([seed[0], seed[1]]) % 16384),
         })
     }
@@ -337,6 +339,16 @@ impl Engine {
                         break;
                     }
                     Step::Dial(req) => {
+                        if self.filter_ads && crate::filter::blocked(&req.host) {
+                            stats[3].fetch_add(1, Relaxed);
+                            c.output.extend(if c.protocol == Protocol::Socks {
+                                protocol::socks(2)
+                            } else {
+                                protocol::error("403 Forbidden")
+                            });
+                            c.phase = Phase::Closing;
+                            break;
+                        }
                         c.host = req.host;
                         c.port = req.port;
                         c.last = now;
@@ -492,7 +504,8 @@ impl Engine {
     ) {
         let start = std::time::Instant::now();
         let mut clients: Vec<Client> = vec![];
-        let mut wait = vec![];
+        let mut wait = Vec::with_capacity(36);
+        let mut ready = vec![false; listen.len()];
         let watch = |fd, events| libc::pollfd {
             fd,
             events,
@@ -514,8 +527,14 @@ impl Engine {
             // Alternate the preferred listener when both protocols are saturated.
             if clients.len() == 31 && listen.len() == 2 {
                 listen.swap(0, 1);
+                ready.swap(0, 1);
             }
-            for (listener, p) in &listen {
+            // Only accept after poll signals an incoming connection. Bulk transfers
+            // otherwise pay for two failed accept syscalls per pass.
+            for ((listener, p), &pending) in listen.iter().zip(&ready) {
+                if !pending {
+                    continue;
+                }
                 if clients.len() >= 32 {
                     break;
                 }
@@ -620,6 +639,10 @@ impl Engine {
             }
             // All descriptors remain owned by this thread until poll returns.
             let n = unsafe { libc::poll(wait.as_mut_ptr(), wait.len() as _, timeout) };
+            ready.fill(false);
+            for (flag, pfd) in ready.iter_mut().zip(&wait[2..first_client]) {
+                *flag = pfd.revents & libc::POLLIN != 0;
+            }
             for (client, pfd) in clients.iter_mut().zip(&wait[first_client..]) {
                 client.readable = pfd.revents & (libc::POLLIN | libc::POLLERR | libc::POLLHUP) != 0;
             }

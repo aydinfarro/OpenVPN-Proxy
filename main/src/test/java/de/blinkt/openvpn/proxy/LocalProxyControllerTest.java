@@ -149,4 +149,44 @@ public class LocalProxyControllerTest {
             assertEquals(-1, client.getInputStream().read());
         }
     }
+
+    @Test public void filterDefaultsToOffAndSurvivesRecreation() {
+        assertEquals(AdFilter.OFF, controller.adFilter());
+        Bundle b = settings();
+        b.putString("adFilter", "LOCAL");
+        assertNotNull(controller.configure(b).getString("validationError"));
+        b.putBoolean("proxyOnly", true);
+        assertNull(controller.configure(b).getString("validationError"));
+        controller.close();
+        controller = new LocalProxyController(context);
+        assertEquals("LOCAL", controller.snapshot().getString("adFilter"));
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        b.putString("adFilter", "FAMILY");
+        assertNotNull(controller.configure(b).getString("validationError"));
+        assertEquals(AdFilter.LOCAL, controller.adFilter());
+    }
+
+    @Test public void dnsFilteringWorksWithoutProxyListeners() {
+        Bundle b = settings();
+        b.putBoolean("enabled", false);
+        b.putString("adFilter", "STANDARD");
+        assertNull(controller.configure(b).getString("validationError"));
+        assertEquals(AdFilter.STANDARD, controller.adFilter());
+        assertFalse(controller.snapshot().getBoolean("enabled"));
+        b.putString("adFilter", "UNKNOWN");
+        assertNotNull(controller.configure(b).getString("validationError"));
+        assertEquals(AdFilter.STANDARD, controller.adFilter());
+    }
+
+    @Test public void resolversMatchTunnelFamilies() throws Exception {
+        for (AdFilter mode : AdFilter.values()) {
+            assertEquals(mode.usesDns() ? 4 : 0, mode.servers(true,true).size());
+            for (String address : mode.servers(true,false))
+                assertTrue(InetAddress.getByName(address) instanceof Inet4Address);
+            for (String address : mode.servers(false,true))
+                assertTrue(InetAddress.getByName(address) instanceof Inet6Address);
+        }
+        assertEquals("94.140.14.14", AdFilter.STANDARD.servers(true,false).get(0));
+        assertEquals("94.140.14.15", AdFilter.FAMILY.servers(true,false).get(0));
+    }
 }

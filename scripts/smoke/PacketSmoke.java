@@ -13,7 +13,16 @@ public final class PacketSmoke {
         int fd = PacketTunnel.start("10.33.0.2", "10.33.0.1", 1500);
         if (fd < 0) throw new AssertionError("packet socket");
         try (ParcelFileDescriptor packets = ParcelFileDescriptor.adoptFd(fd)) {
-            if (!PacketTunnel.listen(30980, 30981)) throw new AssertionError("bind");
+            if (!PacketTunnel.listen(30980, 30981, true)) throw new AssertionError("bind");
+            try (Socket blocked = new Socket("127.0.0.1", 30981)) {
+                blocked.setSoTimeout(5000);
+                blocked.getOutputStream().write("CONNECT ads.doubleclick.net:443 HTTP/1.1\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                String reply = new java.io.BufferedReader(new java.io.InputStreamReader(
+                        blocked.getInputStream(), StandardCharsets.US_ASCII)).readLine();
+                if (reply == null || !reply.startsWith("HTTP/1.1 403") || PacketTunnel.stat(3) != 1)
+                    throw new AssertionError("Local blocking or counter");
+            }
             try (Socket socks = new Socket("127.0.0.1", 30980);
                  Socket http = new Socket("127.0.0.1", 30981)) {
                 socks.setSoTimeout(5000);
@@ -40,11 +49,11 @@ public final class PacketSmoke {
                 if (!dns || PacketTunnel.stat(0) != 2) throw new AssertionError("DNS or session count");
                 PacketTunnel.stop(false);
                 if (socks.getInputStream().read() != -1) throw new AssertionError("session survived stop");
-                if (!PacketTunnel.listen(30980, 30981)) throw new AssertionError("restart");
+                if (!PacketTunnel.listen(30980, 30981, true)) throw new AssertionError("restart");
             }
         } finally {
             PacketTunnel.stop(true);
         }
-        System.out.println("PASS: Rust JNI, SOCKS, HTTP, tunnel DNS, counters, stop and restart");
+        System.out.println("PASS: Rust JNI, local ad blocking, SOCKS, HTTP, tunnel DNS, counters, stop and restart");
     }
 }

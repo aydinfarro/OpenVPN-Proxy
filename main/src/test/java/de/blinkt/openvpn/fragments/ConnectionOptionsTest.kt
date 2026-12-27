@@ -2,6 +2,7 @@ package de.blinkt.openvpn.fragments
 
 import android.app.Application
 import android.os.Bundle
+import de.blinkt.openvpn.proxy.AdFilter
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,6 +12,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class ConnectionOptionsTest {
+    @Test fun adFilterRoundTrip() {
+        assertEquals(AdFilter.OFF, Options.read(Bundle()).filter)
+        for (mode in AdFilter.values()) {
+            val options = Options(proxy = true, filter = mode)
+            assertEquals(options, Options.read(options.bundle()))
+        }
+    }
+
     @Test fun freshInstallDoesNotExposePorts() {
         val options = Options.read(Bundle())
         assertFalse(options.ports)

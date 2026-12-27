@@ -9,15 +9,15 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Connect** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
-## Android 2.0 RC2 compatibility build
+## Android 2.0 RC3 · Optional ad blocking
 
-[Download the signed Android APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-rc02/OpenVPN-Proxy-2.0.0-rc02.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc02) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
+[Download the signed Android APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.0.0-rc03/OpenVPN-Proxy-2.0.0-rc03.apk) · [Release](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc03) · [Previous 0.4.0 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v0.4.0)
 
-If Android rejected RC1 as an invalid package, download RC2 to **Downloads** and open the new file from the phone’s file manager. Keep your existing installation and profiles. RC2 keeps RC1’s features and returns to the debug build variant used by alpha02. It uses the same development signing certificate with a higher version code. This is a debuggable compatibility build for testing.
+Install over RC2 to keep your profiles. This test build uses the same debug packaging and development signing certificate. [Previous RC2 build](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.0.0-rc02).
 
 For a fresh install, add **OpenVPN Proxy 2** alongside the original app on a 64-bit ARM64 or x86_64 device running Android 7 or later. OpenVPN Proxy 2 has separate storage. Import the profile again and enter credentials on the device. Stop the original app's connection before using the same ports in both apps.
 
-SHA-256 `67ac3ee4a00463d601471d129e19b6503619917446785dcff15add5aebec5db6`
+SHA-256 `9be2ea32f858ca1ffd7ca5db0a63fa2e8a380879dda8539510645f82f0379306`
 
 This development branch replaces the Go packet stack with Rust and smoltcp. The phone's Connect screen uses Kotlin and Jetpack Compose. Profile editing, Activity, Settings, Android VPN integration, the Quick Settings tile and OpenVPN 2/3 are retained. The standalone SOCKS5 and HTTP listeners, DNS and byte counters run in Rust. VPN mode's optional local listeners use the existing Java adapter bound to Android's VPN network.
 
@@ -30,6 +30,21 @@ In a local SOCKS5 benchmark with a simulated peer serviced every 12 ms, median t
 Run the synthetic benchmark from `rust-core` with `cargo test --release --locked throughput -- --ignored --nocapture`. The timing test runs separately from the correctness tests.
 
 DNS uses UDP inside the tunnel with up to four addresses per query. Large replies requiring TCP may fail. There is no system DNS fallback for proxy requests.
+
+## Ad blocking
+
+While disconnected, choose **Connect → VPN or Proxy → Ad blocking** and select a filter. Tap **Save settings** or **Connect**. The choice applies to every profile. Filtering is off by default.
+
+| Filter | Where it works | How it works |
+| --- | --- | --- |
+| Off | Both | Retains the normal DNS configuration. |
+| On device | Proxy | Rejects names in a [60-domain starter list](rust-core/src/ad_domains.txt) and their subdomains before DNS. The counter shows requests blocked since the listener started. Switching to VPN clears this choice. |
+| AdGuard DNS | Both | Sends DNS queries to AdGuard’s public ad and tracker filtering resolvers through the VPN. |
+| AdGuard Family DNS | Both | Adds adult domain filtering and SafeSearch where supported. |
+
+For local filtering, send domain names with SOCKS5 remote DNS or HTTP CONNECT. Direct IP requests bypass local matching. AdGuard receives DNS queries instead of the usual resolver. Private names may fail and some providers block external DNS. The DNS modes rely on the VPN tunnel for transport protection and do not add DNS-over-HTTPS. Apps using independent DNS can bypass DNS filtering. Domain blocking cannot reliably remove ads served from the same domain as the content. No HTTPS inspection or certificate installation is required.
+
+The proxy checks listening sockets only when a connection is ready. The disconnected Connect screen polls every three seconds, while active status and speed updates remain once per second.
 
 ## Use on your phone
 
@@ -59,7 +74,7 @@ The local ports start when OpenVPN finishes connecting. In **Proxy** mode,
 the client exchanges IP packets with OpenVPN through a private socket pair.
 It installs no Android network interface, routes, or DNS settings. Proxy requests
 use the internal stack for TCP and DNS, including lookups for HTTP CONNECT.
-The stack uses DNS addresses supplied by the profile or server. If none are
+With DNS filtering disabled, the stack uses DNS addresses supplied by the profile or server. If none are
 supplied, it uses Cloudflare DNS (1.1.1.1 or 2606:4700:4700::1111) through
 OpenVPN. There is no direct network fallback. The provider must allow the
 requested destinations. Android per-app and split-route rules apply in VPN mode.

@@ -35,16 +35,19 @@ import androidx.fragment.app.Fragment
 import de.blinkt.openvpn.LaunchVPN
 import de.blinkt.openvpn.R
 import de.blinkt.openvpn.VpnProfile
+import de.blinkt.openvpn.proxy.AdFilter
 import de.blinkt.openvpn.activities.*
 import de.blinkt.openvpn.core.*
 
 internal data class Options(
     val proxy: Boolean = false, val extra: Boolean = false,
     val socks: Boolean = true, val http: Boolean = true,
-    val socksPort: String = "10808", val httpPort: String = "10809"
+    val socksPort: String = "10808", val httpPort: String = "10809",
+    val filter: AdFilter = AdFilter.OFF
 ) {
     val ports get() = proxy || extra
     fun bundle() = Bundle().apply {
+        putString("adFilter", filter.name)
         putBoolean("proxyOnly", proxy)
         putBoolean("enabled", ports)
         putBoolean("socks", socks)
@@ -56,7 +59,8 @@ internal data class Options(
         fun read(b: Bundle) = Options(b.getBoolean("proxyOnly"),
             b.getBoolean("enabled") && !b.getBoolean("proxyOnly"),
             b.getBoolean("socks", true), b.getBoolean("http", true),
-            b.getInt("socksPort", 10808).toString(), b.getInt("httpPort", 10809).toString())
+            b.getInt("socksPort", 10808).toString(), b.getInt("httpPort", 10809).toString(),
+            AdFilter.valueOf(b.getString("adFilter", AdFilter.OFF.name)))
     }
 }
 
@@ -114,7 +118,7 @@ class ConnectFragment : Fragment() {
                     if (id != null && id != selected?.getUUIDString())
                         profiles.find { it.getUUIDString() == id }?.let(::select)
                 }
-                delay(1000)
+                delay(if (fresh.getBoolean("vpnActive")) 1000L else 3000L)
             }
         }
     }
@@ -272,7 +276,8 @@ class ConnectFragment : Fragment() {
                         Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                             .background(if (chosen) colorResource(R.color.home_segment) else Color.Transparent)
                             .selectable(chosen, enabled = !active && !saving, role = Role.RadioButton,
-                                onClick = { options = options.copy(proxy = proxy) }).heightIn(min = 48.dp),
+                                onClick = { options = options.copy(proxy = proxy,
+                                    filter = if (!proxy && options.filter == AdFilter.LOCAL) AdFilter.OFF else options.filter) }).heightIn(min = 48.dp),
                             contentAlignment = Alignment.Center) {
                             Text(stringResource(if (proxy) R.string.mode_proxy else R.string.mode_vpn),
                                 color = if (chosen) MaterialTheme.colorScheme.primary else secondary, fontWeight = FontWeight.SemiBold)
@@ -317,6 +322,7 @@ class ConnectFragment : Fragment() {
                 }
             }
             if (!empty && status == null) Text(stringResource(R.string.proxy_service_unavailable), color = secondary)
+            if (!empty) FilterCard(active, info)
             if (!empty && (options.ports || info.getString("status") == "running")) Endpoints(info)
             if (!empty) Surface(shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -340,6 +346,54 @@ class ConnectFragment : Fragment() {
                     select(p); picker = false
                 }.padding(vertical = 14.dp), fontWeight = if (p == selected) FontWeight.Bold else FontWeight.Normal) }
             } }, confirmButton = { TextButton(onClick = { picker = false }) { Text(stringResource(android.R.string.cancel)) } })
+    }
+
+    @Composable private fun FilterCard(active: Boolean, info: Bundle) {
+        var open by rememberSaveable { mutableStateOf(false) }
+        val choices = listOf(
+            Triple(AdFilter.OFF, R.string.proxy_off, R.string.filter_off_hint),
+            Triple(AdFilter.LOCAL, R.string.filter_local, R.string.filter_local_hint),
+            Triple(AdFilter.STANDARD, R.string.filter_standard, R.string.filter_standard_hint),
+            Triple(AdFilter.FAMILY, R.string.filter_family, R.string.filter_family_hint)
+        )
+        val selected = choices.first { it.first == options.filter }
+        val secondary = colorResource(R.color.home_secondary)
+        Surface(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BadgeIcon(R.drawable.home_connect)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.filter_title), fontWeight = FontWeight.Medium)
+                        Text(stringResource(selected.second), color = secondary, fontSize = 14.sp)
+                        if (info.containsKey("blocked")) Text(stringResource(R.string.filter_count,
+                            info.getLong("blocked")), color = colorResource(R.color.home_success), fontSize = 14.sp)
+                    }
+                    Icon(painterResource(if (open) R.drawable.home_up else R.drawable.home_down),
+                        null, tint = MaterialTheme.colorScheme.primary)
+                }
+                if (open) Column(Modifier.selectableGroup().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    choices.filter { options.proxy || it.first != AdFilter.LOCAL }.forEach { (mode, label, hint) ->
+                        val chosen = mode == options.filter
+                        Row(Modifier.fillMaxWidth().selectable(chosen, enabled = !active && !saving && status != null,
+                            role = Role.RadioButton, onClick = { options = options.copy(filter = mode) })
+                            .heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(chosen, onClick = null, enabled = !active && !saving)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(stringResource(label), fontWeight = FontWeight.Medium)
+                                Text(stringResource(hint), color = secondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (options.filter.usesDns()) Text(stringResource(R.string.filter_notice),
+                        style = MaterialTheme.typography.bodySmall, color = secondary)
+                    if (active) Text(stringResource(R.string.filter_locked), Modifier.padding(vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium)
+                    else TextButton(onClick = { save(false) }, enabled = status != null && !saving,
+                        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.proxy_apply)) }
+                }
+            }
+        }
     }
 
     @Composable private fun ModeIntro(icon: Int, label: Int, hint: Int) {

@@ -70,6 +70,7 @@ import de.blinkt.openvpn.api.ExternalAppDatabase;
 import de.blinkt.openvpn.core.VpnStatus.ByteCountListener;
 import de.blinkt.openvpn.core.VpnStatus.StateListener;
 import de.blinkt.openvpn.proxy.LocalProxyController;
+import de.blinkt.openvpn.proxy.AdFilter;
 import android.os.Bundle;
 import android.os.Binder;
 
@@ -882,10 +883,14 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
         //Debug.startMethodTracing(getExternalFilesDir(null).toString() + "/opentun.trace", 40* 1024 * 1024);
 
+        AdFilter filter = mLocalProxy.adFilter();
+        // Keep the provider's original config intact for reconnect comparisons.
+        java.util.List<String> servers = filter.usesDns()
+                ? filter.servers(tc.mLocalIP != null, tc.mLocalIPv6 != null) : tc.mDnslist;
         if (isProxyOnly()) {
             String local = (tc.mLocalIP == null ? "" : tc.mLocalIP.mIp)
                     + (tc.mLocalIPv6 == null ? "" : " " + tc.mLocalIPv6.split("/")[0]);
-            ParcelFileDescriptor packets = mLocalProxy.openPackets(local, TextUtils.join(" ", tc.mDnslist), tc.mMtu);
+            ParcelFileDescriptor packets = mLocalProxy.openPackets(local, TextUtils.join(" ", servers), tc.mMtu);
             if (packets == null) VpnStatus.logError("Could not open the proxy packet stream");
             else VpnStatus.logInfo("Proxy mode: private packet stream opened without Android VPN routes");
             return packets;
@@ -935,7 +940,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
 
 
-        for (String dns : tc.mDnslist) {
+        for (String dns : servers) {
             try {
                 builder.addDnsServer(dns);
             } catch (IllegalArgumentException iae) {
@@ -949,10 +954,10 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         Collection<IpAddress> positiveIPv4Routes = tc.mRoutes.getPositiveIPList();
         Collection<IpAddress> positiveIPv6Routes = tc.mRoutesv6.getPositiveIPList();
 
-        if ("samsung".equals(Build.BRAND) && tc.mDnslist.size() >= 1) {
+        if (!filter.usesDns() && "samsung".equals(Build.BRAND) && servers.size() >= 1) {
             // Check if the first DNS Server is in the VPN range
             try {
-                IpAddress dnsServer = new IpAddress(new CIDRIP(tc.mDnslist.get(0), 32), true);
+                IpAddress dnsServer = new IpAddress(new CIDRIP(servers.get(0), 32), true);
                 boolean dnsIncluded = false;
                 for (IpAddress net : positiveIPv4Routes) {
                     if (net.containsNet(dnsServer)) {
@@ -960,14 +965,14 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
                     }
                 }
                 if (!dnsIncluded) {
-                    String samsungwarning = String.format("Warning Samsung Android 5.0+ devices ignore DNS servers outside the VPN range. To enable DNS resolution a route to your DNS Server (%s) has been added.", tc.mDnslist.get(0));
+                    String samsungwarning = String.format("Warning Samsung Android 5.0+ devices ignore DNS servers outside the VPN range. To enable DNS resolution a route to your DNS Server (%s) has been added.", servers.get(0));
                     VpnStatus.logWarning(samsungwarning);
                     positiveIPv4Routes.add(dnsServer);
                 }
             } catch (Exception e) {
                 // If it looks like IPv6 ignore error
-                if (!tc.mDnslist.get(0).contains(":"))
-                    VpnStatus.logError("Error parsing DNS Server IP: " + tc.mDnslist.get(0));
+                if (!servers.get(0).contains(":"))
+                    VpnStatus.logError("Error parsing DNS Server IP: " + servers.get(0));
             }
         }
 
@@ -979,6 +984,14 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
             installRoutesPostiveOnly(builder, positiveIPv4Routes, positiveIPv6Routes);
         }
 
+
+        // Add host routes last so split-tunnel profiles also reach the selected
+        // resolvers through OpenVPN, even on Android 13+ with excluded routes.
+        if (filter.usesDns()) {
+            for (String server : servers) {
+                builder.addRoute(server, server.contains(":") ? 128 : 32);
+            }
+        }
 
         for (String domain: tc.mSearchDomainList)
             builder.addSearchDomain(domain);
@@ -1010,7 +1023,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
 
         VpnStatus.logInfo(R.string.local_ip_info, ipv4info, ipv4len, ipv6info, tc.mMtu);
-        VpnStatus.logInfo(R.string.dns_server_info, TextUtils.join(", ", tc.mDnslist), TextUtils.join(", ", tc.mSearchDomainList));
+        VpnStatus.logInfo(R.string.dns_server_info, TextUtils.join(", ", servers), TextUtils.join(", ", tc.mSearchDomainList));
         VpnStatus.logInfo(R.string.routes_info_incl, TextUtils.join(", ", tc.mRoutes.getNetworks(true)), TextUtils.join(", ", tc.mRoutesv6.getNetworks(true)));
         VpnStatus.logInfo(R.string.routes_info_excl, TextUtils.join(", ", tc.mRoutes.getNetworks(false)), TextUtils.join(", ", tc.mRoutesv6.getNetworks(false)));
         if (tc.mProxyInfo != null) {
@@ -1045,7 +1058,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         builder.setSession(session);
 
         // No DNS Server, log a warning
-        if (tc.mDnslist.size() == 0)
+        if (servers.size() == 0)
             VpnStatus.logInfo(R.string.warn_no_dns);
 
         setHttpProxy(builder, tc);

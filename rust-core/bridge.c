@@ -1,7 +1,7 @@
 #include <jni.h>
 #include <stdint.h>
 extern int packet_start(const char *, const char *, int);
-extern int packet_listen(int, int);
+extern int packet_listen(int, int, int);
 extern void packet_stop(int);
 extern int64_t packet_stat(int);
 
@@ -18,8 +18,8 @@ JNIEXPORT jint JNICALL JNI(start)(JNIEnv *env, jclass type, jstring local, jstri
     (*env)->ReleaseStringUTFChars(env, local, addresses);
     return fd;
 }
-JNIEXPORT jboolean JNICALL JNI(listen)(JNIEnv *env,jclass type,jint socks,jint http) {
-    return packet_listen(socks,http);
+JNIEXPORT jboolean JNICALL JNI(listen)(JNIEnv *env,jclass type,jint socks,jint http,jboolean filter) {
+    return packet_listen(socks,http,filter);
 }
 JNIEXPORT void JNICALL JNI(stop)(JNIEnv *env,jclass type,jboolean all) {
     packet_stop(all);

@@ -50,4 +50,15 @@
     <string name="home_download">↓ Download</string>
     <string name="home_upload">↑ Upload</string>
     <string name="home_rate">%1$s/s</string>
+    <string name="filter_title">Ad blocking</string>
+    <string name="filter_off_hint">Keep your usual DNS settings.</string>
+    <string name="filter_local">On device</string>
+    <string name="filter_local_hint">Block common ad and tracker domains sent to the proxy. Keep your existing DNS.</string>
+    <string name="filter_standard">AdGuard DNS</string>
+    <string name="filter_standard_hint">Filter ads and trackers using AdGuard’s public DNS service.</string>
+    <string name="filter_family">AdGuard Family DNS</string>
+    <string name="filter_family_hint">Also block adult domains and enable SafeSearch where supported.</string>
+    <string name="filter_notice">AdGuard receives DNS queries through your VPN instead of your usual resolver. Private names may stop working. Apps using their own DNS can bypass filtering.</string>
+    <string name="filter_locked">Disconnect to change ad blocking.</string>
+    <string name="filter_count">%1$d requests blocked this session</string>
 </resources>

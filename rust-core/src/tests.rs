@@ -397,3 +397,42 @@ fn at_capacity_http_resumes_when_a_socks_client_leaves() {
 fn large_transfer_over_multiple_ring_wraps() {
     bulk_download(8 * 1024 * 1024, Duration::from_millis(1), 65536);
 }
+
+#[test]
+fn local_filter_replies_without_sending_packets() {
+    let (mut t, wire) = Tunnel::create("10.2.0.2", "10.2.0.1", 1500).unwrap();
+    let socks = free_port();
+    let http = free_port();
+    t.listen_filtered(socks, http, true).unwrap();
+    let mut client = connect(socks);
+    client
+        .write_all(b"\x05\x01\x00\x05\x01\x00\x03\x0fdoubleclick.net\x01\xbb")
+        .unwrap();
+    let mut reply = [0; 12];
+    client.read_exact(&mut reply).unwrap();
+    assert_eq!(&reply[2..], protocol::socks(2));
+    let mut client = connect(http);
+    client
+        .write_all(b"CONNECT ads.DoubleClick.NET:443 HTTP/1.1\r\n\r\n")
+        .unwrap();
+    client.read_exact(&mut reply).unwrap();
+    assert_eq!(&reply, b"HTTP/1.1 403");
+    assert_eq!(
+        t.worker.as_ref().unwrap().stats[3].load(Ordering::Relaxed),
+        2
+    );
+    assert_eq!(
+        wire.recv(&mut [0; 1500]).unwrap_err().kind(),
+        io::ErrorKind::WouldBlock
+    );
+    t.listen(socks, http).unwrap();
+    let mut client = connect(http);
+    client
+        .write_all(b"CONNECT doubleclick.net:443 HTTP/1.1\r\n\r\n")
+        .unwrap();
+    wire.set_nonblocking(false).unwrap();
+    wire.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    let mut packet = [0; 1500];
+    wire.recv(&mut packet).unwrap();
+    assert_eq!(packet[9], 17);
+}
