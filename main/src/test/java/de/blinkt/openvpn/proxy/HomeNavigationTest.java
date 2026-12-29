@@ -1,6 +1,8 @@
 package de.blinkt.openvpn.proxy;
 
 import android.app.Application;
+import androidx.core.graphics.ColorUtils;
+import org.robolectric.RuntimeEnvironment;
 import androidx.compose.ui.platform.ComposeView;
 
 import androidx.viewpager2.widget.ViewPager2;
@@ -20,6 +22,28 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class HomeNavigationTest {
+    @Test public void lightConnectionColorsRemainReadable() {
+        checkConnectionContrast();
+    }
+
+    @Test @Config(qualifiers = "night")
+    public void darkConnectionColorsRemainReadable() {
+        checkConnectionContrast();
+    }
+
+    private void checkConnectionContrast() {
+        Application app = RuntimeEnvironment.getApplication();
+        for (int background : new int[]{R.color.home_surface, R.color.home_canvas}) {
+            for (int text : new int[]{R.color.home_ink, R.color.home_secondary, R.color.home_blue,
+                    R.color.home_success, R.color.home_danger}) {
+                assertTrue(app.getResources().getResourceEntryName(text),
+                        ColorUtils.calculateContrast(app.getColor(text), app.getColor(background)) >= 4.5);
+            }
+        }
+        assertTrue(ColorUtils.calculateContrast(app.getColor(R.color.home_blue),
+                app.getColor(R.color.home_halo)) >= 4.5);
+    }
+
     @Test @Config(qualifiers = "night")
     public void graphShortcutOpensActivityInDarkMode() {
         GlobalPreferences.setInstance(false, false, false);

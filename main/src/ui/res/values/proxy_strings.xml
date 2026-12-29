@@ -7,7 +7,7 @@
     <string name="home_close_options">Hide connection options</string>
     <string name="home_profile">Server profile</string>
     <string name="home_start">Add your first profile</string>
-    <string name="home_import_help">Choose the .ovpn file from your VPN provider to get started.</string>
+    <string name="home_import_help">Open the .ovpn file from your provider. You can use the same profile in either mode.</string>
     <string name="home_ports">Use these addresses in apps on this phone.</string>
     <string name="home_log">Connection log</string>
     <string name="proxy_tab">Connection</string>
@@ -36,8 +36,8 @@
     <string name="proxy_usage">Any app on this phone can use these ports without a password. For SOCKS5, choose remote DNS in the app you use. Only TCP is supported.</string>
     <string name="mode_vpn">VPN</string>
     <string name="mode_proxy">Proxy</string>
-    <string name="mode_vpn_help">Android routes traffic according to your VPN profile.</string>
-    <string name="mode_proxy_help">Only apps using the local proxy go through OpenVPN.</string>
+    <string name="mode_vpn_help">Use your profile to route phone traffic through OpenVPN.</string>
+    <string name="mode_proxy_help">Only apps you set up with the local proxy use OpenVPN.</string>
     <string name="mode_connect">Connect</string>
     <string name="mode_disconnect">Disconnect</string>
     <string name="mode_import">Import .ovpn file</string>
@@ -81,4 +81,13 @@
     <string name="favorite_label">Favorite %1$s</string>
     <string name="history_detail">All sessions  ·  %6$s\n%1$d sessions  ·  %2$d pauses or interruptions\n↓ %3$s     ↑ %4$s     ·     %5$d blocked locally</string>
     <string name="speed_empty">No reachable TCP servers measured.</string>
+    <string name="clear_query">Clear search</string>
+    <string name="clear_filters">Show all servers</string>
+    <string name="profile_edit_named">Edit %1$s</string>
+    <string name="server_choose">Choose server</string>
+    <string name="mode_chooser">Connection mode</string>
+    <string name="service_loading">Preparing connection…</string>
+    <string name="more_options">Show options</string>
+    <string name="less_options">Hide options</string>
+    <string name="stats_empty">Connect to see your traffic and session history.</string>
 </resources>

@@ -73,13 +73,12 @@
         android:background="@color/home_divider"
         android:focusable="false" />
 
-    <ImageView
+    <ImageView android:contentDescription="@string/configure_the_vpn"
         android:id="@+id/quickedit_settings"
         android:layout_width="wrap_content"
         android:layout_height="fill_parent"
         android:layout_gravity="center"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/configure_the_vpn"
         android:focusable="true"
         android:paddingEnd="?android:attr/scrollbarSize"
         android:paddingLeft="15dip"

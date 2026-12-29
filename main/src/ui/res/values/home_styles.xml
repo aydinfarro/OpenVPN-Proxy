@@ -1,6 +1,7 @@
 <resources>
     <style name="HomeTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar.Bridge">
         <item name="android:windowBackground">@color/home_canvas</item>
+        <item name="android:textColorSecondary">@color/home_secondary</item>
         <item name="colorPrimary">@color/home_blue</item>
         <item name="colorAccent">@color/home_blue</item>
         <item name="colorSecondary">@color/home_blue</item>

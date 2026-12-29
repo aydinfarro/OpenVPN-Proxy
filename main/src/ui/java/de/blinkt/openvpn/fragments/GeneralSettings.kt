@@ -36,25 +36,9 @@ class GeneralSettings : PreferenceFragmentCompat(), Preference.OnPreferenceClick
 
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val inset = (resources.displayMetrics.density * 12).toInt()
-        listView.setPadding(inset, inset, inset, inset)
+        listView.setBackgroundColor(requireContext().getColor(R.color.home_surface))
         listView.clipToPadding = false
         setDivider(null)
-        listView.addOnChildAttachStateChangeListener(object :
-            androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener {
-            override fun onChildViewAttachedToWindow(child: android.view.View) {
-                val category = child.findViewById<android.view.View>(android.R.id.widget_frame) == null
-                if (!category) {
-                    child.setBackgroundResource(R.drawable.home_group)
-                    child.foreground = requireContext().obtainStyledAttributes(
-                        intArrayOf(android.R.attr.selectableItemBackground)
-                    ).let { attrs -> try { attrs.getDrawable(0) } finally { attrs.recycle() } }
-                    (child.layoutParams as android.view.ViewGroup.MarginLayoutParams).bottomMargin = inset / 2
-                }
-            }
-
-            override fun onChildViewDetachedFromWindow(child: android.view.View) = Unit
-        })
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -67,7 +51,7 @@ class GeneralSettings : PreferenceFragmentCompat(), Preference.OnPreferenceClick
         mAlwaysOnVPN = findPreference("alwaysOnVpn")!!
         mAlwaysOnVPN.onPreferenceChangeListener = this
         val useInternalFS =
-            findPreference<Preference>("useInternalFileSelector") as CheckBoxPreference
+            findPreference<Preference>("useInternalFileSelector") as TwoStatePreference
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.CINNAMON_BUN) {
             devHacks.removePreference(useInternalFS)
         }
@@ -85,13 +69,13 @@ class GeneralSettings : PreferenceFragmentCompat(), Preference.OnPreferenceClick
         if (devHacks.preferenceCount == 0) preferenceScreen.removePreference(devHacks)
         if (!BuildConfig.openvpn3) {
             val appBehaviour = findPreference<Preference>("app_behaviour") as PreferenceCategory
-            val ovpn3 = findPreference<Preference>("ovpn3") as CheckBoxPreference
+            val ovpn3 = findPreference<Preference>("ovpn3") as TwoStatePreference
             ovpn3.isEnabled = false
             ovpn3.isChecked = false
         }
 
         val startOnBoot =
-            findPreference<Preference>("restartvpnonboot") as CheckBoxPreference
+            findPreference<Preference>("restartvpnonboot") as TwoStatePreference
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val vpn = VpnService()
@@ -160,7 +144,7 @@ class GeneralSettings : PreferenceFragmentCompat(), Preference.OnPreferenceClick
     }
 
     private fun checkForLocalNetworkAccessPermission() {
-        val local_network_preference = findPreference<CheckBoxPreference>("local_network")!!
+        val local_network_preference = findPreference<TwoStatePreference>("local_network")!!
         var permissionGranted = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN)
             permissionGranted =

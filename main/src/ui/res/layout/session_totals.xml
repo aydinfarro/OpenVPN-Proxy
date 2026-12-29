@@ -1,0 +1,6 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/history"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/home_group"
+    android:padding="16dp" android:textSize="16sp" android:lineSpacingExtra="4dp"
+    android:text="@string/stats_empty" android:textColor="@color/home_ink" />

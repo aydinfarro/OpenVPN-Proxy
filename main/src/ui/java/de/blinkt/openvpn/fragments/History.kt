@@ -28,7 +28,8 @@ internal object History {
                                 val now = if (start > 0) SystemClock.elapsedRealtime() - start else 0
                                 val duration = Servers.duration((data.getLong("totalTime") + now) / 1000)
                                 fun bytes(key: String) = Formatter.formatShortFileSize(context, data.getLong(key))
-                                label.text = context.getString(R.string.history_detail, data.getLong("sessions"),
+                                label.text = if (data.getLong("sessions") == 0L) context.getString(R.string.stats_empty)
+                                else context.getString(R.string.history_detail, data.getLong("sessions"),
                                     data.getLong("interruptions"), bytes("totalDown"), bytes("totalUp"),
                                     data.getLong("totalBlocked"), duration)
                                 delay(2000)

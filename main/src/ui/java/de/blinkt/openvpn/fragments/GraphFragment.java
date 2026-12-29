@@ -6,7 +6,6 @@
 package de.blinkt.openvpn.fragments;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Bundle;
 import android.os.Handler;
@@ -52,11 +51,11 @@ import static java.lang.Math.max;
 public class GraphFragment extends Fragment implements VpnStatus.ByteCountListener {
     private static final String PREF_USE_LOG = "useLogGraph";
     private ListView mListView;
+    private TextView history;
 
     @Override public void onViewCreated(View view, Bundle state) {
         super.onViewCreated(view, state);
-        TextView history = view.findViewById(R.id.history);
-        if (history != null) History.attach(getViewLifecycleOwner(), history);
+        History.attach(getViewLifecycleOwner(), history);
     }
 
     private ChartDataAdapter mChartAdapter;
@@ -91,21 +90,15 @@ public class GraphFragment extends Fragment implements VpnStatus.ByteCountListen
         charts.add(TIME_PERIOD_HOURS);
 
         mChartAdapter = new ChartDataAdapter(getActivity(), charts);
+        history = (TextView) inflater.inflate(R.layout.session_totals, mListView, false);
+        mListView.addHeaderView(history, null, false);
         mListView.setAdapter(mChartAdapter);
 
         mColourIn = getActivity().getResources().getColor(R.color.home_blue);
-        mColourOut = getActivity().getResources().getColor(R.color.home_success);
+        mColourOut = getActivity().getResources().getColor(R.color.home_chart_upload);
         mColourPoint = getActivity().getResources().getColor(R.color.home_ink);
 
-        int currentNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        switch (currentNightMode) {
-            case Configuration.UI_MODE_NIGHT_NO:
-                mTextColour = getActivity().getResources().getColor(android.R.color.primary_text_light);
-                break;
-            case Configuration.UI_MODE_NIGHT_YES:
-                mTextColour = getActivity().getResources().getColor(android.R.color.primary_text_dark);
-                break;
-        }
+        mTextColour = requireContext().getColor(R.color.home_secondary);
 
         logScaleView.setOnCheckedChangeListener((buttonView, isChecked) -> {
             mLogScale = isChecked;
@@ -273,11 +266,15 @@ public class GraphFragment extends Fragment implements VpnStatus.ByteCountListen
                 yAxis.setLabelCount(6);
             }
 
-            if (data.getDataSetByIndex(0).getEntryCount() < 3)
-                holder.chart.setData(null);
-            else
-                holder.chart.setData(data);
+            boolean empty = data.getDataSetByIndex(0).getEntryCount() < 3;
+            int height = Math.round((empty ? 72 : 200) * getResources().getDisplayMetrics().density);
+            if (holder.chart.getLayoutParams().height != height) {
+                holder.chart.getLayoutParams().height = height;
+                holder.chart.requestLayout();
+            }
+            holder.chart.setData(empty ? null : data);
 
+            holder.chart.setNoDataTextColor(getContext().getColor(R.color.home_secondary));
             holder.chart.setNoDataText(getString(R.string.notenoughdata));
 
             holder.chart.invalidate();

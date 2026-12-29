@@ -5,8 +5,8 @@ import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,7 +105,6 @@ class ServerModel : ViewModel() {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("stars", emptySet()).orEmpty().toSet()) }
-    val ink = colorResource(R.color.home_ink)
     val muted = colorResource(R.color.home_secondary)
     val blue = colorResource(R.color.home_blue)
     val shown = remember(profiles, query, filter, favorites, delays) {
@@ -120,14 +119,20 @@ class ServerModel : ViewModel() {
             else -> found
         }
     }
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = scheme.copy(primary = blue, onSurface = ink,
-        surface = colorResource(R.color.home_surface))) {
-        LazyColumn(modifier = Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    ConnectionTheme {
+        LazyColumn(modifier = Modifier.fillMaxSize().imePadding().wrapContentWidth()
+            .widthIn(max = 640.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
             item {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    shape = RoundedCornerShape(18.dp), placeholder = { Text(stringResource(R.string.find_server)) })
+                    shape = MaterialTheme.shapes.large,
+                    leadingIcon = { Icon(painterResource(R.drawable.home_search), null) },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        IconButton({ query = "" }) {
+                            Icon(painterResource(R.drawable.home_clear), stringResource(R.string.clear_query))
+                        }
+                    }), label = { Text(stringResource(R.string.find_server)) })
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(R.string.s_all,R.string.s_starred,R.string.s_recent,R.string.s_fast).forEachIndexed { i, id ->
                         FilterChip(filter == i, { filter = i }, { Text(stringResource(id)) })
@@ -146,17 +151,28 @@ class ServerModel : ViewModel() {
                         }
                     }
                 }
-                if (shown.isEmpty()) Text(stringResource(R.string.none_found), color = muted)
+                Spacer(Modifier.height(8.dp))
+                if (shown.isEmpty()) Column(Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.none_found), color = muted)
+                    TextButton(onClick = { query = ""; filter = 0 }) { Text(stringResource(R.string.clear_filters)) }
+                }
             }
-            items(shown, key = { it.getUUIDString() }) { p ->
+            itemsIndexed(shown, key = { _, profile -> profile.getUUIDString() }) { index, p ->
                 val id = p.getUUIDString()
                 val favorite = id in favorites
                 val favoriteLabel = stringResource(R.string.favorite_label, p.name)
                 val endpoint = Servers.endpoint(p)
                 val ms = delays[id]
-                Surface(shape = RoundedCornerShape(18.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { select(p) }.heightIn(min = 64.dp)
+                val shape = MaterialTheme.shapes.large.copy(
+                    topStart = androidx.compose.foundation.shape.CornerSize(if (index == 0) 16.dp else 0.dp),
+                    topEnd = androidx.compose.foundation.shape.CornerSize(if (index == 0) 16.dp else 0.dp),
+                    bottomStart = androidx.compose.foundation.shape.CornerSize(if (index == shown.lastIndex) 16.dp else 0.dp),
+                    bottomEnd = androidx.compose.foundation.shape.CornerSize(if (index == shown.lastIndex) 16.dp else 0.dp))
+                Column(Modifier.clip(shape).background(MaterialTheme.colorScheme.surface)) {
+                    if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp))
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable(role = Role.Button) { select(p) }.heightIn(min = 64.dp)
                             .padding(vertical = 12.dp), verticalArrangement = Arrangement.Center) {
                             Text(remember(p.name) { Servers.flag(p.name) } + p.name, fontWeight = FontWeight.SemiBold)
                             Text(when {
@@ -164,19 +180,17 @@ class ServerModel : ViewModel() {
                                 ms != null -> "$ms ms"
                                 endpoint == null -> stringResource(R.string.home_profile)
                                 else -> endpoint.mServerName.orEmpty()
-                            }, color = if (ms == null) muted else colorResource(R.color.home_success), fontSize = 13.sp)
+                            }, color = if (ms == null) muted else colorResource(R.color.home_success), style = MaterialTheme.typography.bodySmall)
                         }
                         IconToggleButton(favorite, { on ->
                             favorites = if (on) favorites + id else favorites - id
                             prefs.edit().putStringSet("stars", favorites).apply()
                         }, Modifier.size(48.dp)) {
-                            Text(if (favorite) "★" else "☆", color = if (favorite) blue else muted,
-                                fontSize = 23.sp, modifier = Modifier.semantics {
-                                    contentDescription = favoriteLabel
-                                })
+                            Icon(painterResource(if (favorite) R.drawable.home_star_filled else R.drawable.home_star),
+                                favoriteLabel, tint = if (favorite) blue else muted)
                         }
                         IconButton({ edit(p) }, Modifier.size(48.dp)) {
-                            Icon(painterResource(R.drawable.home_settings), stringResource(R.string.configure_the_vpn), tint = blue)
+                            Icon(painterResource(R.drawable.home_settings), stringResource(R.string.profile_edit_named, p.name), tint = muted)
                         }
                     }
                 }
