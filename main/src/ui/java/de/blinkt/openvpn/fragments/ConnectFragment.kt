@@ -79,6 +79,13 @@ class ConnectFragment : Fragment() {
             .setAction(ConfigConverter.IMPORT_PROFILE).setData(uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
+    private val serverModel get() = androidx.lifecycle.ViewModelProvider(requireActivity())[ServerModel::class.java]
+    private val events = object : VpnStatus.StateListener {
+        override fun setConnectedVPN(uuid: String?) {}
+        override fun updateState(state: String?, message: String?, res: Int, level: ConnectionStatus?, intent: Intent?) {
+            view?.post { if (isResumed && status?.getString("level") != level?.name) startPolling() }
+        }
+    }
     private var polling: Job? = null
     private var saving by mutableStateOf(false)
     private var uploadRate by mutableLongStateOf(0L)
@@ -106,8 +113,8 @@ class ConnectFragment : Fragment() {
                         fresh.getString("status") != "running") return 0
                     return (fresh.getLong(key) - previous.getLong(key)).coerceAtLeast(0) * 1000 / elapsed
                 }
-                uploadRate = speed("uploaded")
-                downloadRate = speed("downloaded")
+                uploadRate = if (fresh.getBoolean("proxyOnly")) speed("uploaded") else fresh.getLong("upRate")
+                downloadRate = if (fresh.getBoolean("proxyOnly")) speed("downloaded") else fresh.getLong("downRate")
                 sampledAt = now
                 if (previous == null || fresh.getBoolean("vpnActive") && !previous.getBoolean("vpnActive"))
                     options = Options.read(fresh)
@@ -118,7 +125,7 @@ class ConnectFragment : Fragment() {
                     if (id != null && id != selected?.getUUIDString())
                         profiles.find { it.getUUIDString() == id }?.let(::select)
                 }
-                delay(if (fresh.getBoolean("vpnActive")) 1000L else 3000L)
+                delay(if (fresh.getBoolean("vpnActive")) 1000L else 10000L)
             }
         }
     }
@@ -148,13 +155,17 @@ class ConnectFragment : Fragment() {
     }
     override fun onPause() {
         polling?.cancel()
+        VpnStatus.removeStateListener(events)
         super.onPause()
     }
     override fun onResume() {
         super.onResume()
         profiles = ProfileManager.getInstance(requireContext()).profiles.sortedBy { it.name.lowercase() }
-        val id = selected?.getUUIDString() ?: prefs.getString("profile", "")
-        val current = profiles.find { it.getUUIDString() == id } ?: profiles.firstOrNull()
+        VpnStatus.addStateListener(events)
+        val request = serverModel.pending
+        serverModel.pending = null
+        val id = request ?: selected?.getUUIDString() ?: prefs.getString("profile", "")
+        val current = profiles.find { it.getUUIDString() == id } ?: profiles.maxByOrNull { it.mLastUsed }
         if (selected?.getUUIDString() != current?.getUUIDString()) select(current) else selected = current
         startPolling()
     }
@@ -223,7 +234,7 @@ class ConnectFragment : Fragment() {
             proxyProblem && info.getString("status") == "error" -> R.string.proxy_error
             proxyProblem -> R.string.proxy_waiting
             online && options.proxy -> R.string.proxy_ready
-            online -> R.string.state_connected
+            online -> R.string.vpn_online
             level == "LEVEL_AUTH_FAILED" -> R.string.mode_auth_failed
             level == "LEVEL_NONETWORK" -> R.string.state_nonetwork
             level == "LEVEL_VPNPAUSED" -> R.string.state_userpause
@@ -233,10 +244,9 @@ class ConnectFragment : Fragment() {
             else -> R.string.mode_idle
         }
         var expanded by rememberSaveable { mutableStateOf(false) }
-        var picker by remember { mutableStateOf(false) }
+        val delays by serverModel.delays.collectAsState()
         val secondary = colorResource(R.color.home_secondary)
         val ink = colorResource(R.color.home_ink)
-        val surface = colorResource(R.color.home_surface)
         val accent = colorResource(when {
             online -> R.color.home_success
             level == "LEVEL_AUTH_FAILED" || info.getString("status") == "error" -> R.color.home_danger
@@ -246,29 +256,47 @@ class ConnectFragment : Fragment() {
             .verticalScroll(rememberScrollState()).imePadding().wrapContentWidth()
             .widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
-                accent.copy(alpha = 0.12f), surface)), RoundedCornerShape(24.dp)).padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Image(painterResource(if (online) R.drawable.home_online else if (active) R.drawable.home_pending
-                        else R.drawable.home_idle), null, Modifier.size(64.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(title), color = if (online) accent else ink,
-                            fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp)
-                        Text(stringResource(when {
-                            empty -> R.string.home_import_help
-                            options.proxy -> R.string.mode_proxy_help
-                            else -> R.string.mode_vpn_help
-                        }), color = secondary, style = MaterialTheme.typography.bodyMedium)
-                    }
+            Text(stringResource(title), color = if (online) accent else ink,
+                fontWeight = FontWeight.Bold, fontSize = 23.sp)
+            val view = androidx.compose.ui.platform.LocalView.current
+            val fill by androidx.compose.animation.animateColorAsState(
+                if (online) Color(0xff087458) else colorResource(R.color.home_start), label = "connection")
+            val circle = androidx.compose.foundation.shape.CircleShape
+            Box(Modifier.size(188.dp).background(fill.copy(alpha = 0.09f), circle),
+                contentAlignment = Alignment.Center) {
+                if (active && !online && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()))
+                    CircularProgressIndicator(Modifier.size(178.dp), color = accent, strokeWidth = 3.dp)
+                Column(Modifier.size(158.dp).clip(circle).background(fill)
+                    .clickable(role = Role.Button, enabled = !saving && (empty || status != null)) {
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        when {
+                            active -> startActivity(Intent(requireContext(), DisconnectVPN::class.java))
+                            empty -> importer.launch(arrayOf("*/*"))
+                            else -> save(true)
+                        }
+                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(painterResource(if (empty) R.drawable.home_profiles else R.drawable.home_power),
+                        null, Modifier.size(48.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(if (active) R.string.mode_disconnect else if (empty) R.string.mode_import else R.string.mode_connect),
+                        color = Color.White, fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
-                if (info.getString("status") == "running") {
-                    HorizontalDivider(Modifier.padding(vertical = 14.dp), color = accent.copy(alpha = 0.18f))
-                    Row(Modifier.fillMaxWidth()) {
+            }
+            if (online) {
+                SessionClock(info.getLong("started"))
+                Surface(shape = RoundedCornerShape(18.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp)) {
                         Rate(R.string.home_download, downloadRate)
                         Rate(R.string.home_upload, uploadRate)
                     }
                 }
-            }
+                if (!options.proxy || info.getBoolean("http")) key(info.getLong("started")) { ExitCheck(info) }
+            } else Text(stringResource(when {
+                empty -> R.string.home_import_help
+                options.proxy -> R.string.mode_proxy_help
+                else -> R.string.mode_vpn_help
+            }), color = secondary, style = MaterialTheme.typography.bodyMedium)
             if (!empty) {
                 Row(Modifier.fillMaxWidth().selectableGroup().background(colorResource(R.color.home_track), RoundedCornerShape(16.dp)).padding(4.dp)) {
                     listOf(false, true).forEach { proxy ->
@@ -288,30 +316,18 @@ class ConnectFragment : Fragment() {
                     style = MaterialTheme.typography.bodySmall)
                 selected?.let { profile ->
                     Surface(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.clickable(enabled = !active && !saving) { picker = true }.padding(16.dp),
+                        Row(Modifier.clickable(enabled = !active && !saving) { (activity as? MainActivity)?.showServers() }.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             BadgeIcon(R.drawable.home_profiles)
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(R.string.home_profile), color = secondary, fontSize = 13.sp)
-                                Text(profile.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(remember(profile.name) { Servers.flag(profile.name) } + profile.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
+                            delays[profile.getUUIDString()]?.let { Text("$it ms", color = secondary) }
                             if (!active) Icon(painterResource(R.drawable.home_down), null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
-            }
-            Button(onClick = {
-                when {
-                    active -> startActivity(Intent(requireContext(), DisconnectVPN::class.java))
-                    empty -> importer.launch(arrayOf("*/*"))
-                    else -> save(true)
-                }
-            }, enabled = !saving && (empty || status != null), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colorResource(if (active) R.color.home_stop else R.color.home_start),
-                    contentColor = Color.White)) {
-                Text(stringResource(if (active) R.string.mode_disconnect else if (empty) R.string.mode_import else R.string.mode_connect),
-                    fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             if (empty) Surface(shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -339,13 +355,6 @@ class ConnectFragment : Fragment() {
                 Text(stringResource(R.string.home_log))
             }
         }
-        if (picker && !active) AlertDialog(onDismissRequest = { picker = false },
-            title = { Text(stringResource(R.string.home_profile)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                profiles.forEach { p -> Text(p.name, Modifier.fillMaxWidth().clickable {
-                    select(p); picker = false
-                }.padding(vertical = 14.dp), fontWeight = if (p == selected) FontWeight.Bold else FontWeight.Normal) }
-            } }, confirmButton = { TextButton(onClick = { picker = false }) { Text(stringResource(android.R.string.cancel)) } })
     }
 
     @Composable private fun FilterCard(active: Boolean, info: Bundle) {

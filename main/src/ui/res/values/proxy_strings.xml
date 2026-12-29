@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_brand">OpenVPN Proxy 2</string>
-    <string name="home_connect">Connect</string>
-    <string name="home_activity">Activity</string>
+    <string name="home_brand">OpenVPN Proxy</string>
+    <string name="home_connect">Home</string>
+    <string name="home_activity">Stats</string>
     <string name="home_options">Connection options</string>
     <string name="home_close_options">Hide connection options</string>
     <string name="home_profile">Server profile</string>
@@ -61,4 +61,24 @@
     <string name="filter_notice">AdGuard receives DNS queries through your VPN instead of your usual resolver. Private names may stop working. Apps using their own DNS can bypass filtering.</string>
     <string name="filter_locked">Disconnect to change ad blocking.</string>
     <string name="filter_count">%1$d requests blocked this session</string>
+    <string name="home_servers">Servers</string>
+    <string name="find_server">Search profiles or hosts</string>
+    <string name="s_all">All</string>
+    <string name="s_recent">Recent</string>
+    <string name="s_starred">Favorites</string>
+    <string name="s_fast">Fastest</string>
+    <string name="latency_hint">Measure opens a direct TCP connection to each eligible profile’s first enabled server. Results include connection time only. UDP and upstream proxies are skipped.</string>
+    <string name="measure">Measure</string>
+    <string name="measuring">Measuring…</string>
+    <string name="use_fast">Use fastest</string>
+    <string name="none_found">No matching servers</string>
+    <string name="active_server">Active profile</string>
+    <string name="stop_switch">Disconnect before changing servers.</string>
+    <string name="vpn_online">VPN connected</string>
+    <string name="exit_check">Check public IP</string>
+    <string name="exit_disclosure">This one-time check contacts api.ipify.org through your connection. The service sees the exit IP.</string>
+    <string name="exit_unavailable">IP unavailable. Check your connection.</string>
+    <string name="favorite_label">Favorite %1$s</string>
+    <string name="history_detail">All sessions  ·  %6$s\n%1$d sessions  ·  %2$d pauses or interruptions\n↓ %3$s     ↑ %4$s     ·     %5$d blocked locally</string>
+    <string name="speed_empty">No reachable TCP servers measured.</string>
 </resources>

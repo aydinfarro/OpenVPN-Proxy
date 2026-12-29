@@ -41,6 +41,10 @@ public class HomeNavigationTest {
             ComposeView connect = home.findViewById(R.id.connect_compose);
             assertNotNull(connect);
             assertTrue(connect.getHasComposition());
+            home.showServers();
+            assertEquals(1, pager.getCurrentItem());
+            home.showHome();
+            assertEquals(0, pager.getCurrentItem());
             tabs.getTabAt(1).select();
             assertEquals(1, pager.getCurrentItem());
             tabs.getTabAt(2).select();

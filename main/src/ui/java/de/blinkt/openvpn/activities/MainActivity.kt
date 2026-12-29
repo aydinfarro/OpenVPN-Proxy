@@ -26,6 +26,8 @@ class MainActivity : BaseActivity() {
     private lateinit var mPagerAdapter: ScreenSlidePagerAdapter
 
 
+    fun showServers() { if (phone) mPager.currentItem = 1 }
+    fun showHome() { if (phone) mPager.currentItem = 0 }
     private var phone = false
     override fun onCreate(savedInstanceState: Bundle?) {
         val minimalUi = GlobalPreferences.getMinimalUi()
@@ -50,7 +52,7 @@ class MainActivity : BaseActivity() {
 
         if (phone) {
             mPagerAdapter.addTab(R.string.home_connect, ConnectFragment::class.java)
-            mPagerAdapter.addTab(R.string.vpn_list_title, VPNProfileList::class.java)
+            mPagerAdapter.addTab(R.string.home_servers, VPNProfileList::class.java)
             mPagerAdapter.addTab(R.string.home_activity, GraphFragment::class.java)
             mPagerAdapter.addTab(R.string.generalsettings, GeneralSettings::class.java)
             mPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {

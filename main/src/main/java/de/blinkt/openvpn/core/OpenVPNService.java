@@ -1435,6 +1435,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
     @Override
     public void updateByteCount(long in, long out, long diffIn, long diffOut) {
+        if (mLocalProxy != null) mLocalProxy.sample(diffIn, diffOut, OpenVPNManagement.mBytecountInterval);
         if (mDisplayBytecount) {
             String netstat = String.format(getString(R.string.statusline_bytecount),
                     humanReadableByteCount(in, false, getResources()),

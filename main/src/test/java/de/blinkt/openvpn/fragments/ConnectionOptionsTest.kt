@@ -12,6 +12,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class ConnectionOptionsTest {
+    @Test fun profileLabelsAndLongSessions() {
+        assertEquals("🇳🇱 ", Servers.flag("Office Netherlands-Smart"))
+        assertEquals("", Servers.flag("Office"))
+        assertEquals("26:01:03", Servers.duration(93663))
+    }
+
+    @Test fun measurementRequiresAnEnabledDirectTcpEndpoint() {
+        val profile = de.blinkt.openvpn.VpnProfile("Work")
+        val endpoint = profile.mConnections.first()
+        assertNull(Servers.tcp(profile))
+        endpoint.mUseUdp = false
+        assertEquals(endpoint.mServerName to 1194, Servers.tcp(profile))
+        endpoint.mEnabled = false
+        assertNull(Servers.tcp(profile))
+        endpoint.mEnabled = true
+        endpoint.mProxyType = de.blinkt.openvpn.core.Connection.ProxyType.HTTP
+        assertNull(Servers.tcp(profile))
+    }
+
     @Test fun adFilterRoundTrip() {
         assertEquals(AdFilter.OFF, Options.read(Bundle()).filter)
         for (mode in AdFilter.values()) {

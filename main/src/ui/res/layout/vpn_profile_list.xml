@@ -27,6 +27,14 @@
                 android:visibility="gone"
                 android:text="@string/missing_notification_permission" />
 
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/directory"
+            android:visibility="gone"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <FrameLayout android:id="@+id/legacy_list"
+            android:layout_width="match_parent" android:layout_height="match_parent">
         <ListView
                 android:id="@android:id/list"
                 android:layout_width="fill_parent"
@@ -57,7 +65,7 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/profile_create"
                 style="@style/HomeLink" android:text="@string/menu_add_profile" />
         </LinearLayout>
-
+        </FrameLayout>
     </LinearLayout>
 
     <!-- <include layout="@layout/profile_list_fabs" /> -->

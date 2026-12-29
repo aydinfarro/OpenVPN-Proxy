@@ -37,11 +37,12 @@ android {
 
     defaultConfig {
         applicationId = "io.github.aydinfarro.openvpnproxy.rust"
+        if (project.hasProperty("sideBySide")) applicationIdSuffix = ".preview"
         minSdk = 24
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 204
-        versionName = "2.0.0-rc03"
+        versionCode = 210
+        versionName = "2.1.0-preview01"
         ndk {
             abiFilters += (project.findProperty("abis")?.toString() ?: "arm64-v8a,x86_64").split(",")
         }

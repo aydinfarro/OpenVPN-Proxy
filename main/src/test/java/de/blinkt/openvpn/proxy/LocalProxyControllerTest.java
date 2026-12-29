@@ -34,6 +34,27 @@ public class LocalProxyControllerTest {
         VpnStatus.updateStateString("NOPROCESS", "", 0, ConnectionStatus.LEVEL_NOTCONNECTED);
     }
 
+    @Test public void recordedSessionsSurviveControllerRestart() {
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        controller.sample(240, 100, 2);
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        assertEquals(120, controller.snapshot().getLong("downRate"));
+        assertEquals(1, controller.snapshot().getLong("sessions"));
+        controller.onState(ConnectionStatus.LEVEL_NONETWORK);
+        controller.sample(800, 900, 2);
+        controller.onState(ConnectionStatus.LEVEL_CONNECTED);
+        controller.sample(5, 6, 2);
+        controller.onState(ConnectionStatus.LEVEL_NOTCONNECTED);
+        controller.close();
+        controller = new LocalProxyController(context);
+        Bundle data = controller.snapshot();
+        assertEquals(2, data.getLong("sessions"));
+        assertEquals(1, data.getLong("interruptions"));
+        assertEquals(245, data.getLong("totalDown"));
+        assertEquals(106, data.getLong("totalUp"));
+        assertEquals(0, data.getLong("started"));
+    }
+
     private Bundle settings() {
         Bundle b = new Bundle();
         b.putBoolean("enabled", true);

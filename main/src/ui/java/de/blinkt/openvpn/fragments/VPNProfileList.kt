@@ -4,6 +4,12 @@
  */
 package de.blinkt.openvpn.fragments
 
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.ViewModelProvider
+import de.blinkt.openvpn.activities.MainActivity
+import de.blinkt.openvpn.core.GlobalPreferences
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -62,6 +68,21 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
     private var mLastStatusMessage: String? = null
     private var mArrayadapter: ArrayAdapter<VpnProfile>? = null
     private var mLastIntent: Intent? = null
+    private val directory = mutableStateOf<List<VpnProfile>>(emptyList())
+    private val active = mutableStateOf(false)
+    private val serverModel get() = ViewModelProvider(requireActivity())[ServerModel::class.java]
+    private fun updateDirectory() {
+        val adapter = mArrayadapter ?: return
+        directory.value = (0 until adapter.count).mapNotNull { adapter.getItem(it) }
+        view?.findViewById<ComposeView>(R.id.directory)?.let { renderDirectory(it) }
+    }
+    private fun renderDirectory(panel: ComposeView) {
+        if (GlobalPreferences.getMinimalUi() || (activity as? BaseActivity)?.isAndroidTV != false) return
+        val show = directory.value.isNotEmpty()
+        panel.visibility = if (show) View.VISIBLE else View.GONE
+        (panel.parent as View).findViewById<View>(R.id.legacy_list).visibility = if (show) View.GONE else View.VISIBLE
+    }
+
     private var defaultVPN: VpnProfile? = null
     private lateinit var mPermissionView: View
     private lateinit var mPermReceiver: ActivityResultLauncher<String>
@@ -74,6 +95,7 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
         intent: Intent?
     ) {
         requireActivity().runOnUiThread(Runnable {
+            active.value = VpnStatus.isVPNActive()
             mLastStatusMessage = VpnStatus.getLastCleanLogMessage(getActivity())
             mLastIntent = intent
             mArrayadapter!!.notifyDataSetChanged()
@@ -238,6 +260,7 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
 
     override fun onPause() {
         super.onPause()
+        serverModel.cancel()
         VpnStatus.removeStateListener(this)
     }
 
@@ -247,6 +270,23 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
     ): View {
         val v = inflater.inflate(R.layout.vpn_profile_list, container, false)
 
+        v.findViewById<ComposeView>(R.id.directory)?.let { panel ->
+            val model = serverModel
+            val prefs = requireContext().getSharedPreferences("connection_ui", 0)
+            panel.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            panel.setContent {
+                Directory(directory.value, model, prefs, active.value, { profile ->
+                    if (VpnStatus.isVPNActive()) {
+                        if (profile.getUUIDString() == VpnStatus.getLastConnectedVPNProfile()) startOrStopVPN(profile)
+                        else Toast.makeText(requireContext(), R.string.stop_switch, Toast.LENGTH_SHORT).show()
+                    } else {
+                        model.pending = profile.getUUIDString()
+                        (activity as? MainActivity)?.showHome()
+                    }
+                }, ::editVPN)
+            }
+            renderDirectory(panel)
+        }
         v.findViewById<View>(R.id.profile_import_file).setOnClickListener { startImportConfigFilePicker() }
         v.findViewById<View>(R.id.profile_create).setOnClickListener { onAddOrDuplicateProfile(null) }
 
@@ -297,6 +337,7 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
         sortedset.addAll(allvpn!!)
         mArrayadapter!!.clear()
         mArrayadapter!!.addAll(sortedset)
+        updateDirectory()
 
         setListAdapter(mArrayadapter)
         mArrayadapter!!.notifyDataSetChanged()
@@ -459,6 +500,7 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
         profile.addChangeLogEntry("empty profile added via main profile list")
         ProfileManager.saveProfile(getActivity(), profile)
         mArrayadapter!!.add(profile)
+        updateDirectory()
     }
 
     private val pM: ProfileManager
@@ -540,7 +582,7 @@ class VPNProfileList : ListFragment(), View.OnClickListener, StateListener {
             if (lhs.mName == null) return -1
             if (rhs.mName == null) return 1
 
-            return lhs.mName.compareTo(rhs.mName)
+            return lhs.mName.compareTo(rhs.mName).takeIf { it != 0 } ?: lhs.getUUIDString().compareTo(rhs.getUUIDString())
         }
     }
 

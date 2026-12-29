@@ -6,8 +6,21 @@ An Android OpenVPN client with **phone-local SOCKS5 and HTTP proxies**, based on
 The native client remains available: `.ovpn` import, multiple profiles, certificate
 and username/password authentication, OpenVPN 2/3 engines, DNS and route settings,
 per-app VPN selection, connection logs, traffic graphs, reconnect, and Android VPN
-controls. This fork adds a **Connect** tab and its own application ID, so it can
+controls. This fork adds a **Home** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
+
+## Android 2.1 preview · Home, Servers and Stats
+
+[Download the signed preview APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.1.0-preview01/OpenVPN-Proxy-2.1.0-preview01.apk) · [Release notes](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.1.0-preview01)
+
+Install **OpenVPN Proxy 2.1** alongside RC3. This debug build uses a different signing key and a separate package ID. Leave RC3 installed to keep its profiles. Stop RC3 before testing, import your original `.ovpn` file in 2.1 and enter credentials on the phone. Requires Android 7+ on ARM64 or x86_64.
+
+- **Home** lets you choose VPN or Proxy, then connect. In Proxy mode, configure a phone app to use SOCKS5 at `127.0.0.1:10808` or HTTP CONNECT at `127.0.0.1:10809` by default. Other apps keep their normal route.
+- **Servers** searches imported profiles. Tap a star to save a favorite or the gear to edit. Flags are hints from country names in profile titles. **Fastest → Measure** opens direct TCP connections to eligible servers while disconnected. It measures connection time to the first enabled endpoint, skips UDP and configured upstream proxies, and sends no VPN credentials. **Use fastest** selects the quickest measured match for Home.
+- **Check public IP** asks before contacting api.ipify.org via the VPN or the local HTTP proxy. It is unavailable in SOCKS-only Proxy mode.
+- **Stats** shows elapsed time, traffic and local blocking totals. Sessions count connected intervals, so a reconnect starts another interval. Counts are estimates and an abrupt process exit can lose the current session.
+
+Build this preview with `./gradlew -PsideBySide :main:assembleUiOvpn23Debug`. Keep your own signing key for subsequent upgrades.
 
 ## Android 2.0 RC3 · Optional ad blocking
 

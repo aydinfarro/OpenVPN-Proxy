@@ -53,6 +53,12 @@ public class GraphFragment extends Fragment implements VpnStatus.ByteCountListen
     private static final String PREF_USE_LOG = "useLogGraph";
     private ListView mListView;
 
+    @Override public void onViewCreated(View view, Bundle state) {
+        super.onViewCreated(view, state);
+        TextView history = view.findViewById(R.id.history);
+        if (history != null) History.attach(getViewLifecycleOwner(), history);
+    }
+
     private ChartDataAdapter mChartAdapter;
     private int mColourIn;
     private int mColourOut;

@@ -9,6 +9,7 @@ import android.net.LinkAddress;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.ParcelFileDescriptor;
 
 import java.io.IOException;
@@ -68,6 +69,35 @@ public final class LocalProxyController implements AutoCloseable {
         return false;
     }
     private boolean connected, closed;
+    private long started, received, sent, downRate, upRate, lastSample;
+
+    public synchronized void sample(long down, long up, int seconds) {
+        if (!connected || seconds <= 0) return;
+        received += Math.max(0, down);
+        sent += Math.max(0, up);
+        downRate = Math.max(0, down) / seconds;
+        upRate = Math.max(0, up) / seconds;
+        lastSample = SystemClock.elapsedRealtime();
+    }
+
+    private long total(String key) { return preferences.getLong(key, 0L); }
+
+    private long blocked() {
+        return rustListening && adFilter() == AdFilter.LOCAL ? Math.max(0, PacketTunnel.stat(3)) : 0;
+    }
+
+    private void recordSession(ConnectionStatus next) {
+        boolean interrupted = next != ConnectionStatus.LEVEL_NOTCONNECTED;
+        preferences.edit()
+            .putLong("sessions", total("sessions") + 1)
+            .putLong("interruptions", total("interruptions") + (interrupted ? 1 : 0))
+            .putLong("totalDown", total("totalDown") + received)
+            .putLong("totalUp", total("totalUp") + sent)
+            .putLong("totalBlocked", total("totalBlocked") + blocked())
+            .putLong("totalTime", total("totalTime") + SystemClock.elapsedRealtime() - started)
+            .apply();
+        started = received = sent = downRate = upRate = lastSample = 0;
+    }
     private ConnectionStatus level = ConnectionStatus.LEVEL_NOTCONNECTED;
     private String error = "";
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
@@ -100,7 +130,10 @@ public final class LocalProxyController implements AutoCloseable {
     public synchronized void onState(ConnectionStatus state) {
         if (state != ConnectionStatus.LEVEL_NOTCONNECTED || level != ConnectionStatus.LEVEL_AUTH_FAILED)
             level = state;
-        connected = state == ConnectionStatus.LEVEL_CONNECTED;
+        boolean online = state == ConnectionStatus.LEVEL_CONNECTED;
+        if (connected && !online) recordSession(state);
+        if (!connected && online) started = SystemClock.elapsedRealtime();
+        connected = online;
         reconcile();
     }
 
@@ -154,6 +187,20 @@ public final class LocalProxyController implements AutoCloseable {
 
     public synchronized Bundle snapshot() {
         Bundle result = new Bundle();
+        result.putLong("started", started);
+        result.putLong("sessionDown", received);
+        result.putLong("sessionUp", sent);
+        if (SystemClock.elapsedRealtime() - lastSample < 5000) {
+            result.putLong("downRate", downRate);
+            result.putLong("upRate", upRate);
+        }
+        if (connected && tunnelAddress != null) result.putString("tunnelAddress", tunnelAddress.getHostAddress());
+        result.putLong("totalDown", total("totalDown") + received);
+        result.putLong("totalUp", total("totalUp") + sent);
+        result.putLong("totalTime", total("totalTime"));
+        result.putLong("sessions", total("sessions") + (connected ? 1 : 0));
+        result.putLong("interruptions", total("interruptions"));
+        result.putLong("totalBlocked", total("totalBlocked") + blocked());
         result.putBoolean("enabled", preferences.getBoolean("enabled", false));
         result.putBoolean("socks", preferences.getBoolean("socks", true));
         result.putBoolean("http", preferences.getBoolean("http", true));
