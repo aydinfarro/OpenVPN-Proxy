@@ -33,6 +33,7 @@
         <item name="android:button">@null</item>
         <item name="buttonCompat">@null</item>
         <item name="android:background">@drawable/home_choice</item>
+        <item name="android:textColor">@color/home_choice_text</item>
         <item name="android:gravity">center</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>

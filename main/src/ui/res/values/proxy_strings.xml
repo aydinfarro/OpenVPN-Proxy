@@ -46,4 +46,12 @@
     <string name="mode_auth_failed">Authentication failed. Check the username and password in your profile.</string>
     <string name="mode_input">Check the VPN permission or sign-in prompt.</string>
     <string name="ask_login">Ask for login each time</string>
+    <string name="home_premium">Premium</string>
+    <string name="home_premium_unavailable">Premium is not available in this build.</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_download">↓ Download</string>
+    <string name="home_upload">↑ Upload</string>
+    <string name="home_mbps">Mbps</string>
+    <string name="home_session_time">Connection duration</string>
+    <string name="home_server_location">Server location</string>
 </resources>

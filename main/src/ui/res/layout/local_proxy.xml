@@ -4,21 +4,64 @@
     android:background="@color/home_canvas" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:gravity="center_horizontal"
-        android:paddingTop="12dp" android:paddingBottom="32dp"
+        android:paddingTop="8dp" android:paddingBottom="32dp"
         android:paddingStart="20dp" android:paddingEnd="20dp">
 
-        <ImageView android:id="@+id/home_shield" android:layout_width="104dp" android:layout_height="104dp"
-            android:src="@drawable/home_idle" android:importantForAccessibility="no"/>
+        <LinearLayout android:id="@+id/home_header" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="end|center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/premium_pill" android:layout_width="wrap_content"
+                android:layout_height="48dp" android:minWidth="48dp" android:gravity="center"
+                android:background="@drawable/premium_pill_bg" android:clickable="true" android:focusable="true"
+                android:paddingStart="16dp" android:paddingEnd="18dp" android:drawablePadding="6dp"
+                app:drawableStartCompat="@drawable/ic_star"
+                android:text="@string/home_premium" android:textColor="@color/home_ink"
+                android:textSize="15sp" android:fontFamily="sans-serif-medium" />
+            <ImageButton android:id="@+id/gear_button" android:layout_width="48dp" android:layout_height="48dp"
+                android:layout_marginStart="10dp" android:background="@drawable/circle_icon_bg"
+                android:src="@drawable/ic_gear" android:padding="13dp" android:scaleType="fitCenter"
+                android:contentDescription="@string/home_settings" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/session_timer" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center"
+            android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum"
+            android:letterSpacing="-0.02" android:textSize="54sp" android:textColor="@color/home_ink"
+            android:text="00:00:00" />
         <TextView android:id="@+id/tunnel_status" style="@style/HomeRow"
-            android:gravity="center" android:textSize="26sp" android:textStyle="bold"
-            android:letterSpacing="-0.025" android:accessibilityLiveRegion="polite"
+            android:layout_marginTop="2dp" android:gravity="center" android:textSize="17sp"
+            android:fontFamily="sans-serif-medium" android:letterSpacing="0"
+            android:textColor="@color/home_secondary" android:accessibilityLiveRegion="polite"
             android:text="@string/mode_idle" />
         <TextView android:id="@+id/import_help" style="@style/HomeHint" android:gravity="center"
-            android:text="@string/home_import_help" android:visibility="gone" />
+            android:layout_marginTop="6dp" android:text="@string/home_import_help" android:visibility="gone" />
+
+        <de.blinkt.openvpn.views.CountryMapView android:id="@+id/country_map"
+            android:layout_width="match_parent" android:layout_height="188dp"
+            android:layout_marginTop="12dp" android:layout_marginStart="-20dp" android:layout_marginEnd="-20dp" />
+
+        <LinearLayout android:id="@+id/profile_group" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="6dp" android:minHeight="60dp"
+            android:background="@drawable/location_pill_bg" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingStart="10dp" android:paddingEnd="10dp"
+            android:paddingTop="6dp" android:paddingBottom="6dp">
+            <de.blinkt.openvpn.views.FlagBadgeView android:id="@+id/location_flag"
+                android:layout_width="38dp" android:layout_height="38dp" />
+            <Spinner android:id="@+id/profile_picker" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="48dp" android:layout_marginStart="10dp"
+                android:background="@android:color/transparent" android:spinnerMode="dialog"
+                android:prompt="@string/home_profile" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:src="@drawable/ic_baseline_sort_24" android:tint="@color/home_secondary"
+                android:importantForAccessibility="no" android:clickable="false" android:focusable="false" />
+            <ImageView android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp"
+                android:background="@drawable/chevron_circle_bg" android:src="@drawable/ic_chevron_right"
+                android:padding="8dp" android:scaleType="fitCenter"
+                android:importantForAccessibility="no" android:clickable="false" android:focusable="false" />
+        </LinearLayout>
 
         <RadioGroup android:id="@+id/mode" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="horizontal"
-            android:background="@drawable/home_track" android:layout_marginTop="16dp"
+            android:background="@drawable/home_track" android:layout_marginTop="14dp"
             android:padding="3dp" android:checkedButton="@+id/mode_vpn">
             <RadioButton android:id="@+id/mode_vpn" style="@style/HomeChoice" android:text="@string/mode_vpn" />
             <RadioButton android:id="@+id/proxy_only" style="@style/HomeChoice" android:text="@string/mode_proxy" />
@@ -26,16 +69,52 @@
         <TextView android:id="@+id/mode_help" style="@style/HomeHint" android:gravity="center"
             android:layout_marginTop="10dp" android:text="@string/mode_vpn_help" />
 
-        <LinearLayout android:id="@+id/profile_group" style="@style/HomeGroup" android:paddingTop="12dp">
-            <TextView style="@style/HomeHint" android:text="@string/home_profile" android:labelFor="@+id/profile_picker" />
-            <Spinner android:id="@+id/profile_picker" android:layout_width="match_parent"
-                android:layout_height="52dp" android:spinnerMode="dialog" android:prompt="@string/home_profile" />
+        <LinearLayout android:id="@+id/gauges_row" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp" android:background="@drawable/gauge_card_bg"
+                android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+                android:paddingTop="14dp" android:paddingBottom="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/home_download" android:textColor="@color/home_secondary" android:textSize="13sp" />
+                <de.blinkt.openvpn.views.SpeedGaugeView android:id="@+id/download_gauge"
+                    android:layout_width="match_parent" android:layout_height="78dp" android:layout_marginTop="8dp" />
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:gravity="bottom" android:orientation="horizontal">
+                    <TextView android:id="@+id/download_value" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/home_ink" android:textSize="32sp" android:text="0" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp" android:layout_marginBottom="5dp"
+                        android:text="@string/home_mbps" android:textColor="@color/home_secondary" android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="6dp" android:background="@drawable/gauge_card_bg"
+                android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+                android:paddingTop="14dp" android:paddingBottom="14dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/home_upload" android:textColor="@color/home_secondary" android:textSize="13sp" />
+                <de.blinkt.openvpn.views.SpeedGaugeView android:id="@+id/upload_gauge"
+                    android:layout_width="match_parent" android:layout_height="78dp" android:layout_marginTop="8dp" />
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:gravity="bottom" android:orientation="horizontal">
+                    <TextView android:id="@+id/upload_value" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/home_ink" android:textSize="32sp" android:text="0" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp" android:layout_marginBottom="5dp"
+                        android:text="@string/home_mbps" android:textColor="@color/home_secondary" android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
+
         <com.google.android.material.button.MaterialButton android:id="@+id/tunnel_action"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
-            android:minHeight="64dp" android:letterSpacing="0" android:textAllCaps="false" android:textSize="18sp"
+            android:layout_width="match_parent" android:layout_height="60dp" android:layout_marginTop="16dp"
+            android:minHeight="60dp" android:letterSpacing="0" android:textAllCaps="false" android:textSize="18sp"
+            android:fontFamily="sans-serif-medium"
             android:enabled="false" android:textColor="@android:color/white" android:text="@string/mode_connect"
-            app:cornerRadius="16dp" app:elevation="0dp" app:backgroundTint="@color/home_start" />
+            app:cornerRadius="30dp" app:elevation="0dp" app:backgroundTint="@color/home_start" />
 
         <LinearLayout android:id="@+id/proxy_card" style="@style/HomeGroup" android:visibility="gone"
             android:paddingTop="14dp" android:paddingBottom="4dp">
@@ -76,18 +155,22 @@
                     <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_socks"
                         style="@style/HomeRow" android:text="@string/proxy_socks" />
                     <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:hint="@string/proxy_port_socks">
+                        android:layout_height="wrap_content" android:hint="@string/proxy_port_socks"
+                        app:hintTextColor="@color/home_secondary">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_socks_port"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10808" />
+                            android:inputType="number" android:maxLength="5" android:singleLine="true"
+                            android:textColor="@color/home_ink" android:text="10808" />
                     </com.google.android.material.textfield.TextInputLayout>
                     <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/proxy_http"
                         style="@style/HomeRow" android:text="@string/proxy_http" />
                     <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:hint="@string/proxy_port_http">
+                        android:layout_height="wrap_content" android:hint="@string/proxy_port_http"
+                        app:hintTextColor="@color/home_secondary">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/proxy_http_port"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:inputType="number" android:maxLength="5" android:singleLine="true" android:text="10809" />
+                            android:inputType="number" android:maxLength="5" android:singleLine="true"
+                            android:textColor="@color/home_ink" android:text="10809" />
                     </com.google.android.material.textfield.TextInputLayout>
                     <TextView style="@style/HomeHint" android:layout_marginTop="12dp" android:text="@string/proxy_usage" />
                 </LinearLayout>

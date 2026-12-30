@@ -5,13 +5,13 @@
 package de.blinkt.openvpn.activities
 
 import android.content.Intent
-import android.content.res.Configuration
 import androidx.core.view.WindowCompat
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
@@ -30,13 +30,17 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val minimalUi = GlobalPreferences.getMinimalUi()
         phone = !minimalUi && !isAndroidTV
+        // The phone home UI is always dark (premium canvas in the reference design).
+        if (phone && AppCompatDelegate.getDefaultNightMode() != AppCompatDelegate.MODE_NIGHT_YES)
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         if (phone) setTheme(R.style.HomeTheme)
         super.onCreate(savedInstanceState)
         val view = layoutInflater.inflate(if (phone) R.layout.phone_home else R.layout.main_activity, null)
         if (phone) {
             setSupportActionBar(view.findViewById(R.id.home_toolbar))
-            val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+            insetsController.isAppearanceLightStatusBars = false
+            insetsController.isAppearanceLightNavigationBars = false
         }
 
         // Instantiate a ViewPager and a PagerAdapter.

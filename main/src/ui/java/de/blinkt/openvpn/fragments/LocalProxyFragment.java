@@ -1,8 +1,11 @@
 package de.blinkt.openvpn.fragments;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.*;
 import android.os.*;
 import android.view.*;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.*;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -18,8 +21,14 @@ import de.blinkt.openvpn.core.VpnStatus;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import java.util.ArrayList;
+import java.util.Locale;
 import de.blinkt.openvpn.core.IOpenVPNServiceInternal;
+import de.blinkt.openvpn.core.OpenVPNManagement;
 import de.blinkt.openvpn.core.OpenVPNService;
+import de.blinkt.openvpn.views.CountryLocator;
+import de.blinkt.openvpn.views.CountryMapView;
+import de.blinkt.openvpn.views.FlagBadgeView;
+import de.blinkt.openvpn.views.SpeedGaugeView;
 
 /** Local proxy controls; the VPN service owns all settings and runtime state. */
 public class LocalProxyFragment extends Fragment {
@@ -33,14 +42,54 @@ public class LocalProxyFragment extends Fragment {
     private CheckBox askLogin;
     private TextView tunnel;
     private boolean expanded;
+    private TextView sessionTimer, downloadValue, uploadValue;
+    private CountryMapView mapView;
+    private FlagBadgeView flagBadge;
+    private SpeedGaugeView downloadGauge, uploadGauge;
+    private ValueAnimator downloadAnimator, uploadAnimator, buttonTintAnimator;
+    private long connectedSinceMs;
+    private long lastDownTotal = -1, lastUpTotal = -1, lastTotalsAtMs, lastByteCountAtMs;
+
+    private final VpnStatus.ByteCountListener byteCountListener = (in, out, diffIn, diffOut) -> {
+        lastByteCountAtMs = System.currentTimeMillis();
+        float downMbps = (float) (diffIn * 8.0 / (OpenVPNManagement.mBytecountInterval * 1_000_000.0));
+        float upMbps = (float) (diffOut * 8.0 / (OpenVPNManagement.mBytecountInterval * 1_000_000.0));
+        android.app.Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (getView() == null) return;
+            animateSpeed(downloadGauge, downloadValue, downMbps, true);
+            animateSpeed(uploadGauge, uploadValue, upMbps, false);
+        });
+    };
 
     private void expandOptions(View root, boolean show) {
         expanded = show;
-        root.findViewById(R.id.advanced_controls).setVisibility(show ? View.VISIBLE : View.GONE);
+        View controls = root.findViewById(R.id.advanced_controls);
         Button toggle = root.findViewById(R.id.expand_options);
         toggle.setText(show ? R.string.home_close_options : R.string.home_options);
-        ((ImageView) root.findViewById(R.id.options_arrow)).setImageResource(
-                show ? R.drawable.home_up : R.drawable.home_down);
+        ((ImageView) root.findViewById(R.id.options_arrow)).animate()
+                .rotation(show ? 180f : 0f).setDuration(200).start();
+        controls.animate().cancel();
+        float shift = 8 * getResources().getDisplayMetrics().density;
+        if (show) {
+            controls.setVisibility(View.VISIBLE);
+            controls.setAlpha(0f);
+            controls.setTranslationY(-shift);
+            controls.animate().alpha(1f).translationY(0f).setDuration(220)
+                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        } else if (controls.getVisibility() == View.VISIBLE) {
+            controls.animate().alpha(0f).translationY(-shift).setDuration(160)
+                    .withEndAction(() -> {
+                        if (!expanded) {
+                            controls.setVisibility(View.GONE);
+                            controls.setAlpha(1f);
+                            controls.setTranslationY(0f);
+                        }
+                    }).start();
+        } else {
+            controls.setVisibility(View.GONE);
+        }
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle out) {
@@ -50,11 +99,16 @@ public class LocalProxyFragment extends Fragment {
 
     private void unavailable() {
         latest = null;
+        connectedSinceMs = 0;
+        lastDownTotal = lastUpTotal = -1;
         tunnel.setText(R.string.proxy_service_unavailable);
         apply.setEnabled(false);
         action.setEnabled(false);
         requireView().findViewById(R.id.proxy_card).setVisibility(View.GONE);
-        ((ImageView)requireView().findViewById(R.id.home_shield)).setImageResource(R.drawable.home_idle);
+        if (sessionTimer != null) sessionTimer.setText("00:00:00");
+        if (mapView != null) mapView.setConnectionState(CountryMapView.STATE_IDLE);
+        if (downloadGauge != null) animateSpeed(downloadGauge, downloadValue, 0f, true);
+        if (uploadGauge != null) animateSpeed(uploadGauge, uploadValue, 0f, false);
     }
     private final ActivityResultLauncher<String[]> importer = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
@@ -103,11 +157,33 @@ public class LocalProxyFragment extends Fragment {
                 askLogin.setChecked(requireContext().getSharedPreferences("connection_ui", 0)
                         .getBoolean("ask_" + profile.getUUIDString(), false));
                 askLogin.setVisibility(profile.isUserPWAuth() ? View.VISIBLE : View.GONE);
+                updateLocation(profile);
             }
-            @Override public void onNothingSelected(AdapterView<?> parent) { askLogin.setVisibility(View.GONE); }
+            @Override public void onNothingSelected(AdapterView<?> parent) {
+                askLogin.setVisibility(View.GONE);
+                updateLocation(null);
+            }
         });
         tunnel = view.findViewById(R.id.tunnel_status);
         action = view.findViewById(R.id.tunnel_action);
+        sessionTimer = view.findViewById(R.id.session_timer);
+        mapView = view.findViewById(R.id.country_map);
+        flagBadge = view.findViewById(R.id.location_flag);
+        downloadGauge = view.findViewById(R.id.download_gauge);
+        uploadGauge = view.findViewById(R.id.upload_gauge);
+        downloadValue = view.findViewById(R.id.download_value);
+        uploadValue = view.findViewById(R.id.upload_value);
+        View premium = view.findViewById(R.id.premium_pill);
+        premium.setOnClickListener(v -> toast(getString(R.string.home_premium_unavailable)));
+        view.findViewById(R.id.gear_button).setOnClickListener(v -> {
+            androidx.viewpager2.widget.ViewPager2 pager = requireActivity().findViewById(R.id.pager);
+            if (pager != null && pager.getAdapter() != null && pager.getAdapter().getItemCount() > 3)
+                pager.setCurrentItem(3, true);
+        });
+        pressScale(action);
+        pressScale(premium);
+        pressScale(view.findViewById(R.id.gear_button));
+        if (state == null) animateEntrance(view);
         view.findViewById(R.id.open_log).setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), LogWindow.class)));
         mode.setOnCheckedChangeListener((group, id) -> updateOptions(view));
@@ -149,6 +225,7 @@ public class LocalProxyFragment extends Fragment {
 
     @Override public void onResume() {
         super.onResume();
+        VpnStatus.addByteCountListener(byteCountListener);
         ArrayList<VpnProfile> items = new ArrayList<>(ProfileManager.getInstance(requireContext()).getProfiles());
         items.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         String id = requireContext().getSharedPreferences("connection_ui", 0).getString("profile", "");
@@ -167,6 +244,14 @@ public class LocalProxyFragment extends Fragment {
         Intent intent = new Intent(requireContext(), OpenVPNService.class).setAction(OpenVPNService.START_SERVICE);
         bound = requireContext().bindService(intent, connection, Context.BIND_AUTO_CREATE);
         if (!bound) unavailable();
+    }
+
+    @Override public void onPause() {
+        VpnStatus.removeByteCountListener(byteCountListener);
+        if (downloadAnimator != null) downloadAnimator.cancel();
+        if (uploadAnimator != null) uploadAnimator.cancel();
+        if (buttonTintAnimator != null) buttonTintAnimator.cancel();
+        super.onPause();
     }
 
     @Override public void onStop() {
@@ -234,14 +319,63 @@ public class LocalProxyFragment extends Fragment {
         String title = getString(empty ? R.string.home_start : label);
         if (!title.contentEquals(tunnel.getText())) {
             tunnel.setText(title);
-            tunnel.setTextColor(requireContext().getColor(online ? R.color.home_success :
-                    label == R.string.mode_auth_failed ? R.color.home_danger : R.color.home_ink));
-            ((ImageView)root.findViewById(R.id.home_shield)).setImageResource(
-                    online ? R.drawable.home_online : active ? R.drawable.home_pending : R.drawable.home_idle);
+            int statusColor;
+            if (online) statusColor = R.color.home_blue;
+            else if (label == R.string.mode_auth_failed) statusColor = R.color.home_danger;
+            else if (label == R.string.mode_idle) statusColor = R.color.home_secondary;
+            else statusColor = R.color.home_ink;
+            tunnel.setTextColor(requireContext().getColor(statusColor));
+        }
+        long nowMs = System.currentTimeMillis();
+        SharedPreferences uiPrefs = requireContext().getSharedPreferences("connection_ui", 0);
+        if (online) {
+            if (connectedSinceMs == 0) {
+                connectedSinceMs = uiPrefs.getLong("connected_since", 0);
+                if (connectedSinceMs == 0 || connectedSinceMs > nowMs) {
+                    connectedSinceMs = nowMs;
+                    uiPrefs.edit().putLong("connected_since", connectedSinceMs).apply();
+                }
+            }
+        } else if (connectedSinceMs != 0) {
+            connectedSinceMs = 0;
+            uiPrefs.edit().remove("connected_since").apply();
+        }
+        sessionTimer.setText(formatDuration(online && connectedSinceMs > 0 ? nowMs - connectedSinceMs : 0));
+        mapView.setConnectionState(online ? CountryMapView.STATE_CONNECTED
+                : active ? CountryMapView.STATE_ACTIVE : CountryMapView.STATE_IDLE);
+        if (!active) {
+            lastDownTotal = lastUpTotal = -1;
+            animateSpeed(downloadGauge, downloadValue, 0f, true);
+            animateSpeed(uploadGauge, uploadValue, 0f, false);
+        } else if (result.containsKey("downloaded") && result.containsKey("uploaded")) {
+            long downTotal = result.getLong("downloaded");
+            long upTotal = result.getLong("uploaded");
+            boolean listenerStale = nowMs - lastByteCountAtMs > 3500;
+            if (listenerStale && lastDownTotal >= 0 && downTotal >= lastDownTotal && upTotal >= lastUpTotal) {
+                double seconds = (nowMs - lastTotalsAtMs) / 1000.0;
+                if (seconds >= 0.5) {
+                    animateSpeed(downloadGauge, downloadValue,
+                            (float) ((downTotal - lastDownTotal) * 8.0 / seconds / 1_000_000.0), true);
+                    animateSpeed(uploadGauge, uploadValue,
+                            (float) ((upTotal - lastUpTotal) * 8.0 / seconds / 1_000_000.0), false);
+                }
+            }
+            lastDownTotal = downTotal;
+            lastUpTotal = upTotal;
+            lastTotalsAtMs = nowMs;
         }
         int tint = requireContext().getColor(active ? R.color.home_stop : R.color.home_start);
-        if (action.getBackgroundTintList() == null || action.getBackgroundTintList().getDefaultColor() != tint)
-            action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(tint));
+        android.content.res.ColorStateList currentTint = action.getBackgroundTintList();
+        if (currentTint == null || (currentTint.getDefaultColor() != tint
+                && (buttonTintAnimator == null || !buttonTintAnimator.isRunning()))) {
+            int from = currentTint == null ? tint : currentTint.getDefaultColor();
+            if (buttonTintAnimator != null) buttonTintAnimator.cancel();
+            buttonTintAnimator = ValueAnimator.ofObject(new ArgbEvaluator(), from, tint);
+            buttonTintAnimator.setDuration(250);
+            buttonTintAnimator.addUpdateListener(anim -> action.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf((Integer) anim.getAnimatedValue())));
+            buttonTintAnimator.start();
+        }
         apply.setEnabled(true);
         updateOptions(root);
         String current = result.getString("status", "disabled");
@@ -266,6 +400,97 @@ public class LocalProxyFragment extends Fragment {
         traffic.setText(getString(R.string.proxy_stats, result.getInt("connections"),
                 android.text.format.Formatter.formatShortFileSize(requireContext(), result.getLong("uploaded")),
                 android.text.format.Formatter.formatShortFileSize(requireContext(), result.getLong("downloaded"))));
+    }
+
+    private void updateLocation(VpnProfile profile) {
+        if (flagBadge == null || mapView == null) return;
+        if (profile == null) {
+            flagBadge.setCountryCode(null);
+            mapView.setHighlight(null, null, null);
+            return;
+        }
+        String host = (profile.mConnections != null && profile.mConnections.length > 0)
+                ? profile.mConnections[0].mServerName : profile.mServerName;
+        CountryLocator.Located located = CountryLocator.INSTANCE.locate(profile.getName(), host);
+        flagBadge.setCountryCode(located == null ? null : located.getCountryCode());
+        mapView.setHighlight(located == null ? null : located.getCountryCode(),
+                located == null ? null : located.getPinLon(),
+                located == null ? null : located.getPinLat());
+    }
+
+    private void animateSpeed(SpeedGaugeView gauge, TextView label, float targetMbps, boolean download) {
+        if (gauge == null || label == null) return;
+        gauge.setTargetMbps(targetMbps);
+        ValueAnimator animator = download ? downloadAnimator : uploadAnimator;
+        float current = gauge.getDisplayedMbps();
+        if (Math.abs(targetMbps - current) < 0.05f && (animator == null || !animator.isRunning())) {
+            label.setText(formatSpeed(current));
+            return;
+        }
+        if (animator != null) animator.cancel();
+        animator = ValueAnimator.ofFloat(current, targetMbps);
+        animator.setDuration(320);
+        animator.setInterpolator(new DecelerateInterpolator(1.7f));
+        animator.addUpdateListener(anim -> {
+            float value = (Float) anim.getAnimatedValue();
+            gauge.setDisplayedMbps(value);
+            label.setText(formatSpeed(value));
+        });
+        if (download) downloadAnimator = animator; else uploadAnimator = animator;
+        animator.start();
+    }
+
+    private static String formatSpeed(float mbps) {
+        return mbps >= 10f ? String.format(Locale.US, "%.0f", mbps)
+                : String.format(Locale.US, "%.1f", mbps);
+    }
+
+    private static String formatDuration(long elapsedMs) {
+        long totalSeconds = Math.max(0, elapsedMs / 1000);
+        return String.format(Locale.US, "%02d:%02d:%02d",
+                totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60);
+    }
+
+    private void pressScale(View view) {
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.animate().cancel();
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(100).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                            .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
+    private void animateEntrance(View root) {
+        View[] items = {
+                root.findViewById(R.id.home_header),
+                root.findViewById(R.id.session_timer),
+                root.findViewById(R.id.tunnel_status),
+                root.findViewById(R.id.country_map),
+                root.findViewById(R.id.profile_group),
+                root.findViewById(R.id.mode),
+                root.findViewById(R.id.mode_help),
+                root.findViewById(R.id.gauges_row),
+                root.findViewById(R.id.tunnel_action)
+        };
+        float offset = 14 * getResources().getDisplayMetrics().density;
+        for (int i = 0; i < items.length; i++) {
+            View item = items[i];
+            if (item == null || item.getVisibility() != View.VISIBLE) continue;
+            item.setAlpha(0f);
+            item.setTranslationY(offset);
+            item.animate().alpha(1f).translationY(0f).setStartDelay(i * 45L).setDuration(280)
+                    .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+        }
     }
 
     private void save(boolean connect) {
