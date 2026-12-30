@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import de.blinkt.openvpn.R
 import kotlinx.coroutines.*
 import java.net.*
@@ -21,7 +20,7 @@ import java.net.*
             delay(1000 - elapsed % 1000)
         }
     }
-    Text(Servers.duration(seconds), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
+    Text(Servers.duration(seconds), style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"))
 }
 
 @Composable internal fun ExitCheck(info: Bundle) {

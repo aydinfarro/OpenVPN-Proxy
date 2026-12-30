@@ -35,9 +35,12 @@ internal object Servers {
             .plus(listOf("USA" to "US","UK" to "GB","United States" to "US","Turkey" to "TR"))
             .sortedByDescending { it.first.length }
     }
-    fun flag(name: String): String {
+    fun country(name: String): String? {
         val words = " " + name.replace(Regex("[^\\p{L}]+"), " ") + " "
-        val code = countries.firstOrNull { words.contains(" ${it.first} ", ignoreCase = true) }?.second ?: return ""
+        return countries.firstOrNull { words.contains(" ${it.first} ", ignoreCase = true) }?.second
+    }
+    fun flag(name: String): String {
+        val code = country(name) ?: return ""
         return code.map { String(Character.toChars(0x1f1e6 + (it - 'A'))) }.joinToString("") + " "
     }
     fun endpoint(p: VpnProfile) = p.mConnections?.firstOrNull { it.mEnabled }

@@ -34,7 +34,7 @@
 
     <View
             android:id="@+id/statusbar_background"
-            android:background="@color/primary_dark"
+            android:background="@color/home_start"
             android:layout_width="match_parent"
             android:layout_height="0dp" />
 

@@ -90,4 +90,12 @@
     <string name="more_options">Show options</string>
     <string name="less_options">Hide options</string>
     <string name="stats_empty">Connect to see your traffic and session history.</string>
+    <string name="import_header">Import profile</string>
+    <string name="import_default">Use for Quick Connect</string>
+    <string name="import_save">Save profile</string>
+    <string name="import_hide">Hide import log</string>
+    <string name="import_show">Show import log</string>
+    <string name="import_warnings">Review import warnings</string>
+    <string name="profile_search">Search profiles</string>
+    <string name="speed_mbps">%1$s Mbps</string>
 </resources>

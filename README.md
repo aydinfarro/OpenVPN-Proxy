@@ -9,15 +9,15 @@ per-app VPN selection, connection logs, traffic graphs, reconnect, and Android V
 controls. This fork adds a **Home** tab and its own application ID, so it can
 be installed beside the upstream app. Proxy mode does not occupy Android’s VPN slot.
 
-## Android 2.1 Preview 2 · Home, Servers and Stats
+## Android 2.1 Preview 3 · Map and profile picker
 
-[Download the signed preview APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.1.0-preview02/OpenVPN-Proxy-2.1.0-preview02.apk) · [Release notes](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.1.0-preview02)
+[Download the signed preview APK](https://github.com/aydinfarro/OpenVPN-Proxy/releases/download/v2.1.0-preview03/OpenVPN-Proxy-2.1.0-preview03.apk) · [Release notes](https://github.com/aydinfarro/OpenVPN-Proxy/releases/tag/v2.1.0-preview03)
 
-**Already using 2.1 Preview 1?** Install Preview 2 directly over it to keep your profiles. Home puts your mode and profile above Connect. Open Ad blocking to review options, then save to apply changes.
+**Using 2.1 Preview 1 or 2?** Install Preview 3 directly over it to keep your profiles. While disconnected, tap the server row on Home to search and select a profile without switching tabs. Tap Connect to start.
 
-<img src="docs/preview02/home.png" alt="VPN Home in light mode" width="30%"> <img src="docs/preview02/proxy.png" alt="Connected Proxy in dark mode" width="30%"> <img src="docs/preview02/servers.png" alt="Profile search and favorites" width="30%">
+<img src="docs/preview03/proxy.png" alt="Proxy with speed gauges in dark mode" width="30%"> <img src="docs/preview03/home.png" alt="VPN Home in light mode" width="30%"> <img src="docs/preview03/import.png" alt="Profile import in dark mode" width="30%">
 
-Android UI renders with sample profiles and simulated connection status. [Read the UI checks](docs/preview02/audit.md).
+Android UI renders with simulated connection status, sample profiles and example speeds. The map uses [Natural Earth](https://www.naturalearthdata.com/) public domain outlines stored on the phone. It highlights a country inferred from the profile name. The marker is illustrative and does not verify server location. The gauges show live throughput in Mbps on a nonlinear scale.
 
 **Coming from RC3?** Install OpenVPN Proxy 2.1 alongside RC3. This debug build uses a different signing key and a separate package ID. Leave RC3 installed to keep its profiles. Stop RC3 before testing, import your original `.ovpn` file in 2.1 and enter credentials on the phone. Requires Android 7+ on ARM64 or x86_64.
 

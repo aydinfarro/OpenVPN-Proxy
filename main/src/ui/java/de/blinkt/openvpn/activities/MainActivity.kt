@@ -26,8 +26,8 @@ class MainActivity : BaseActivity() {
     private lateinit var mPagerAdapter: ScreenSlidePagerAdapter
 
 
-    fun showServers() { if (phone) mPager.currentItem = 1 }
-    fun showHome() { if (phone) mPager.currentItem = 0 }
+    fun showServers() { if (phone) mPager.setCurrentItem(1, false) }
+    fun showHome() { if (phone) mPager.setCurrentItem(0, false) }
     private var phone = false
     override fun onCreate(savedInstanceState: Bundle?) {
         val minimalUi = GlobalPreferences.getMinimalUi()

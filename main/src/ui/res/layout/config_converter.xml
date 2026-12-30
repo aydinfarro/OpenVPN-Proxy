@@ -6,27 +6,32 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-    <RelativeLayout xmlns:tools="http://schemas.android.com/tools"
+    <LinearLayout android:orientation="vertical" xmlns:tools="http://schemas.android.com/tools"
             android:id="@+id/root_layout_config_converter"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
+        <androidx.appcompat.widget.Toolbar
+                android:id="@+id/import_toolbar"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="56dp" android:background="@color/home_canvas" />
         <ScrollView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_margin="@dimen/stdpadding"
+                android:padding="16dp" android:clipToPadding="false"
                 android:orientation="vertical">
 
 
             <LinearLayout
                     android:id="@+id/config_convert_root"
+                    android:padding="16dp" android:background="@drawable/home_group"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
                 <TextView
                         android:id="@+id/profilename_label"
-                        style="@style/item"
+                        style="@style/HomeHint"
                         android:labelFor="@id/profilename"
                         android:text="@string/profilename"
                         android:textAppearance="?android:attr/textAppearanceSmall"
@@ -35,14 +40,14 @@
 
                 <EditText
                         android:id="@+id/profilename"
-                        style="@style/item"
-                        android:inputType="text"
+                        style="@style/HomeRow"
+                        android:inputType="text" android:singleLine="true" android:minHeight="56dp"
                         tools:visibility="visible"
                         android:visibility="gone" />
 
                 <TextView
                         android:id="@+id/compatmode_label"
-                        style="@style/item"
+                        style="@style/HomeHint"
                         android:layout_marginTop="@dimen/stdpadding"
                         android:text="@string/compat_mode_label"
                         android:textAppearance="?android:attr/textAppearanceSmall"
@@ -51,7 +56,7 @@
 
                 <Spinner
                         android:id="@+id/compatmode"
-                        style="@style/item"
+                        style="@style/HomeRow"
                         android:entries="@array/compat_mode"
                         android:prompt="@string/compatmode"
                         android:visibility="gone"
@@ -59,7 +64,7 @@
 
                 <TextView
                         android:id="@+id/tls_profile_label"
-                        style="@style/item"
+                        style="@style/HomeHint"
                         android:layout_marginTop="@dimen/stdpadding"
                         android:text="@string/tls_profile"
                         android:textAppearance="?android:attr/textAppearanceSmall"
@@ -68,7 +73,7 @@
 
                 <Spinner
                         android:id="@+id/tls_profile"
-                        style="@style/item"
+                        style="@style/HomeRow"
                         android:entries="@array/tls_profile_entries"
                         android:prompt="@string/compatmode"
                         android:visibility="gone"
@@ -76,12 +81,12 @@
 
                 <CheckBox
                         android:id="@+id/make_default_profile"
-                        style="@style/item"
-                        android:layout_width="wrap_content"
+                        style="@style/HomeRow"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:visibility="gone"
                         tools:visibility="visible"
-                        android:text="Make new profile default profile used in Quick Connect and VPN profile"/>
+                        android:text="@string/import_default"/>
 
                 <TextView
                         android:id="@+id/files_missing_hint"
@@ -111,26 +116,22 @@
                         android:visibility="gone"
                         tools:visibility="visible" />
 
-                <TextView
-                        android:id="@+id/textView"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_margin="10dp"
-                        android:text="@string/import_log"
-                        android:textAppearance="?android:attr/textAppearanceMedium" />
-
-                <Space
-                        android:id="@+id/fab_footerspace"
-                        android:layout_width="40dp"
-                        android:layout_height="@dimen/round_button_diameter"
-                        android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                        xmlns:app="http://schemas.android.com/apk/res-auto"
+                        android:id="@+id/import_save_button"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp" android:minHeight="60dp"
+                        android:visibility="gone" android:textAllCaps="false"
+                        android:text="@string/import_save" android:textColor="@android:color/white"
+                        app:backgroundTint="@color/home_start" app:cornerRadius="28dp" />
+                <com.google.android.material.button.MaterialButton
+                        android:id="@+id/import_toggle" style="@style/HomeLink"
+                        android:text="@string/import_hide" />
+                <LinearLayout android:id="@+id/import_details" android:orientation="vertical"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
             </LinearLayout>
-
         </ScrollView>
-
-        <include layout="@layout/save_fab" />
-
-    </RelativeLayout>
-
-    <include layout="@layout/status_bg" />
+    </LinearLayout>
+    <View android:id="@+id/statusbar_background" android:background="@color/home_canvas"
+            android:layout_width="match_parent" android:layout_height="0dp" />
 </FrameLayout>

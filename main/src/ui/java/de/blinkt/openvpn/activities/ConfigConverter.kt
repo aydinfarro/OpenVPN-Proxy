@@ -21,8 +21,6 @@ import android.security.KeyChain
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Pair
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -69,7 +67,7 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
     private lateinit var mMakeDefaultProfile: CheckBox
 
     override fun onClick(v: View) {
-        if (v.id == R.id.fab_save)
+        if (v.id == R.id.import_save_button)
             userActionSaveProfile()
         if (v.id == R.id.permission_hint && Build.VERSION.SDK_INT == Build.VERSION_CODES.M)
             doRequestSDCardPermission(PERMISSION_REQUEST_EMBED_FILES)
@@ -107,18 +105,6 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
             if (mSourceUri != null)
                 doImportUri(mSourceUri!!)
         }
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.cancel) {
-            setResult(Activity.RESULT_CANCELED)
-            finish()
-        } else if (item.itemId == R.id.ok) {
-            return userActionSaveProfile()
-        }
-
-        return super.onOptionsItemSelected(item)
-
     }
 
     private fun userActionSaveProfile(): Boolean {
@@ -171,6 +157,10 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
         if (mResult != null)
             outState.putSerializable(VPNPROFILE, mResult)
         outState.putString("mAliasName", mAliasName)
+        outState.putBoolean("warnings", importWarnings)
+        outState.putBoolean("details", mLogLayout.visibility == View.VISIBLE)
+        outState.putBoolean("pkcs", findViewById<View>(R.id.importpkcs12).visibility == View.VISIBLE)
+        outState.putBoolean("forcedDefault", !mMakeDefaultProfile.isEnabled)
 
 
         val logentries = mLogEntries.toTypedArray()
@@ -327,10 +317,22 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
         return newname
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater = menuInflater
-        inflater.inflate(R.menu.import_menu, menu)
-        return true
+    private var importWarnings = false
+
+    private fun showLog(visible: Boolean) {
+        mLogLayout.visibility = if (visible) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.import_toggle).setText(
+            when {
+                visible -> R.string.import_hide
+                importWarnings -> R.string.import_warnings
+                else -> R.string.import_show
+            })
+    }
+
+    private fun showFields() {
+        listOf(mProfilename, mProfilenameLabel, mCompatmode, mCompatmodeLabel, mTLSProfile,
+            mTLSProfileLabel, mMakeDefaultProfile, findViewById<View>(R.id.import_save_button))
+            .forEach { it.visibility = View.VISIBLE }
     }
 
     private fun embedFile(
@@ -626,19 +628,25 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.HomeTheme)
         super.onCreate(savedInstanceState)
         val v  = layoutInflater.inflate(R.layout.config_converter, null)
         setUpEdgeEdgeInsetsListener(v, R.id.root_layout_config_converter)
         setContentView(v)
 
-        val fab_button = findViewById<ImageButton?>(R.id.fab_save)
-        if (fab_button != null) {
-            fab_button.setOnClickListener(this)
-            findViewById<View>(R.id.fab_footerspace).visibility = View.VISIBLE
-        }
-
-        mLogLayout = findViewById<View>(R.id.config_convert_root) as LinearLayout
-
+        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.import_toolbar)
+        toolbar.setTitleTextAppearance(this, R.style.HomeTitle)
+        toolbar.setTitle(R.string.import_header)
+        toolbar.setNavigationIcon(R.drawable.home_clear)
+        toolbar.navigationIcon?.mutate()?.setTint(getColor(R.color.home_ink))
+        toolbar.setNavigationContentDescription(android.R.string.cancel)
+        toolbar.setNavigationOnClickListener { finish() }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES
+        mLogLayout = findViewById(R.id.import_details)
+        findViewById<View>(R.id.import_save_button).setOnClickListener(this)
+        findViewById<View>(R.id.import_toggle).setOnClickListener { showLog(mLogLayout.visibility != View.VISIBLE) }
 
         mProfilename = findViewById<View>(R.id.profilename) as EditText
         mProfilenameLabel = findViewById<View>(R.id.profilename_label) as TextView
@@ -656,6 +664,11 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
             mAliasName = savedInstanceState.getString("mAliasName")
             mEmbeddedPwFile = savedInstanceState.getString("pwfile")
             mSourceUri = savedInstanceState.getParcelable("mSourceUri")
+            showFields()
+            importWarnings = savedInstanceState.getBoolean("warnings")
+            showLog(savedInstanceState.getBoolean("details"))
+            mMakeDefaultProfile.isEnabled = !savedInstanceState.getBoolean("forcedDefault")
+            if (savedInstanceState.getBoolean("pkcs")) findViewById<View>(R.id.importpkcs12).visibility = View.VISIBLE
             mProfilename.setText(mResult!!.mName)
             mCompatmode.setSelection(Utils.mapCompatVer(mResult!!.mCompatMode))
             mTLSProfile.setSelection(translateTLSProfileToSelection(mResult?.mTlSCertProfile))
@@ -793,20 +806,14 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
             updateFileSelectDialogs()
 
             if (errorCode == 0) {
+                importWarnings = mResult!!.mUseCustomConfig || mResult!!.mAuthRetry == VpnProfile.AUTH_RETRY_INTERACT
                 displayWarnings()
                 val result = mResult!!
                 result.mName = getUniqueProfileName(possibleName)
-                mProfilename.visibility = View.VISIBLE
-                mProfilenameLabel.visibility = View.VISIBLE
+                showFields()
+                showLog(false)
                 mProfilename.setText(result.name)
-
-                mCompatmode.visibility = View.VISIBLE
-                mCompatmodeLabel.visibility = View.VISIBLE
                 mCompatmode.setSelection(Utils.mapCompatVer(result.mCompatMode))
-
-                mTLSProfile.visibility = View.VISIBLE
-                mTLSProfileLabel.visibility = View.VISIBLE
-                mMakeDefaultProfile.visibility = View.VISIBLE
                 if (initialImportMode) {
                     mMakeDefaultProfile.isChecked = true
                     mMakeDefaultProfile.isEnabled = false
@@ -869,7 +876,7 @@ class ConfigConverter : BaseActivity(), FileSelectCallback, View.OnClickListener
     }
 
     private fun addViewToLog(view: View?) {
-        mLogLayout.addView(view, mLogLayout.childCount - 1)
+        mLogLayout.addView(view)
     }
 
     private fun doImport(inputStream: InputStream) {

@@ -1,17 +1,18 @@
 <resources>
-    <color name="home_canvas">#F2F6F6</color>
+    <color name="home_canvas">#F5F5FB</color>
     <color name="home_surface">#FFFFFF</color>
-    <color name="home_ink">#10282E</color>
-    <color name="home_secondary">#4D6369</color>
-    <color name="home_blue">#006C72</color>
-    <color name="home_track">#DDE9E9</color>
+    <color name="home_ink">#191924</color>
+    <color name="home_secondary">#5A596B</color>
+    <color name="home_blue">#4939BB</color>
+    <color name="home_track">#E6E5F0</color>
     <color name="home_segment">#FFFFFF</color>
-    <color name="home_divider">#CDDCDC</color>
-    <color name="home_success">#067448</color>
-    <color name="home_danger">#B9303C</color>
-    <color name="home_halo">#D5F1F0</color>
-    <color name="home_start">#006C72</color>
-    <color name="home_stop">#BC3042</color>
+    <color name="home_divider">#DAD9E7</color>
+    <color name="home_success">#08704B</color>
+    <color name="home_danger">#AD2340</color>
+    <color name="home_halo">#EAE7FF</color>
+    <color name="home_start">#5544D6</color>
+    <color name="home_stop">#BA2F46</color>
     <color name="home_connected_fill">#08704B</color>
-    <color name="home_chart_upload">#6450B5</color>
+    <color name="home_chart_upload">#8051B4</color>
+    <color name="home_glow">#6755E9</color>
 </resources>

@@ -6,6 +6,8 @@ import android.view.*
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -222,6 +224,7 @@ class ConnectFragment : Fragment() {
             }
         }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun Dashboard() {
         val info = status ?: Bundle.EMPTY
         val active = info.getBoolean("vpnActive")
@@ -243,6 +246,7 @@ class ConnectFragment : Fragment() {
             active -> R.string.state_connecting
             else -> R.string.mode_idle
         }
+        var picking by rememberSaveable { mutableStateOf(false) }
         var expanded by rememberSaveable { mutableStateOf(false) }
         val delays by serverModel.delays.collectAsState()
         val secondary = colorResource(R.color.home_secondary)
@@ -265,7 +269,7 @@ class ConnectFragment : Fragment() {
         Column(Modifier.fillMaxSize().background(colors.background).imePadding()
             .verticalScroll(rememberScrollState()).wrapContentWidth()
             .widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (empty) {
                 Spacer(Modifier.height(12.dp))
                 Icon(painterResource(R.drawable.home_profiles), null, Modifier.size(72.dp)
@@ -307,10 +311,22 @@ class ConnectFragment : Fragment() {
                     }
                 }
             }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val failure = level == "LEVEL_AUTH_FAILED" || proxyProblem && info.getString("status") == "error"
+                key(online) { SessionClock(if (online) info.getLong("started") else 0L) }
+                Text(stringResource(when {
+                    status == null && unavailable -> R.string.proxy_service_unavailable
+                    status == null -> R.string.service_loading
+                    else -> title
+                }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (online || failure) accent else secondary,
+                    style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                ProfileMap(selected?.name)
+            }
             selected?.let { profile ->
-                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surface)
+                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(colors.surface)
                     .clickable(enabled = !active && !saving, role = Role.Button,
-                        onClickLabel = stringResource(R.string.server_choose)) { (activity as? MainActivity)?.showServers() }
+                        onClickLabel = stringResource(R.string.server_choose)) { picking = true }
                     .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(if (online) R.string.active_server else R.string.home_profile),
@@ -322,32 +338,50 @@ class ConnectFragment : Fragment() {
                     if (!active) Icon(painterResource(R.drawable.home_next), null, tint = colors.primary)
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val failure = level == "LEVEL_AUTH_FAILED" || proxyProblem && info.getString("status") == "error"
-                Text(stringResource(when {
-                    status == null && unavailable -> R.string.proxy_service_unavailable
-                    status == null -> R.string.service_loading
-                    else -> title
-                }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = if (online || failure) accent else secondary,
-                    style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                if (online) SessionClock(info.getLong("started"))
-                Spacer(Modifier.height(12.dp))
-                PowerDial(active, online, active && !online && !failure && level?.startsWith("LEVEL_CONNECTING") == true,
-                    !saving && status != null) {
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    if (active) startActivity(Intent(requireContext(), DisconnectVPN::class.java))
-                    else save(true)
+            if (picking && !active && !saving) {
+                ModalBottomSheet(onDismissRequest = { picking = false }, containerColor = colors.surface,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                    var query by rememberSaveable { mutableStateOf("") }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).imePadding()) {
+                        Text(stringResource(R.string.server_choose), style = MaterialTheme.typography.headlineSmall)
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            singleLine = true, shape = MaterialTheme.shapes.large,
+                            label = { Text(stringResource(R.string.profile_search)) })
+                        val matches = remember(profiles, query) { profiles.filter { it.name.contains(query.trim(), true) } }
+                        if (matches.isEmpty()) Text(stringResource(R.string.none_found), Modifier.padding(bottom = 24.dp))
+                        LazyColumn(Modifier.fillMaxWidth().selectableGroup().padding(bottom = 12.dp)) {
+                            items(matches, key = { it.getUUIDString() }) { profile ->
+                                val chosen = selected?.getUUIDString() == profile.getUUIDString()
+                                Row(Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = {
+                                    select(profile)
+                                    prefs.edit().putString("profile", profile.getUUIDString()).apply()
+                                    picking = false
+                                }).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(Servers.flag(profile.name) + profile.name, Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium)
+                                    RadioButton(chosen, onClick = null)
+                                }
+                            }
+                        }
+                    }
                 }
-                Text(stringResource(if (active) R.string.mode_locked else if (options.proxy)
-                    R.string.mode_proxy_help else R.string.mode_vpn_help),
-                    color = secondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
-            if (online) {
-                Row(Modifier.fillMaxWidth()) {
-                    Rate(R.string.home_download, downloadRate)
-                    Rate(R.string.home_upload, uploadRate)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SpeedGauge(R.string.home_download, if (online) downloadRate else 0L)
+                SpeedGauge(R.string.home_upload, if (online) uploadRate else 0L)
+            }
+            Button(onClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (active) startActivity(Intent(requireContext(), DisconnectVPN::class.java))
+                else save(true)
+            }, enabled = !saving && status != null, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorResource(if (active) R.color.home_stop else R.color.home_start),
+                    contentColor = colorResource(android.R.color.white))) {
+                Icon(painterResource(R.drawable.home_power), null, Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(if (active) R.string.mode_disconnect else R.string.mode_connect),
+                    style = MaterialTheme.typography.titleMedium)
             }
             if (options.ports || info.getString("status") == "running") Endpoints(info)
             Surface(shape = MaterialTheme.shapes.large) {
@@ -441,14 +475,6 @@ class ConnectFragment : Fragment() {
     @Composable private fun BadgeIcon(drawable: Int) {
         Icon(painterResource(drawable), null, tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(end = 12.dp).size(24.dp))
-    }
-
-    @Composable private fun RowScope.Rate(label: Int, bytes: Long) {
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(label), color = colorResource(R.color.home_secondary), style = MaterialTheme.typography.labelMedium)
-            Text(stringResource(R.string.home_rate, android.text.format.Formatter.formatShortFileSize(
-                requireContext(), bytes)), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-        }
     }
 
     @Composable private fun Controls(active: Boolean) {
