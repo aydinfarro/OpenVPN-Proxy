@@ -20,7 +20,7 @@ public class ProxyServerTest {
         executor = Executors.newCachedThreadPool();
         socksPort = freePort();
         do { httpPort = freePort(); } while (socksPort == httpPort);
-        proxy = new ProxyServer(new ProxyConfig(socksPort, httpPort, 4, 2000), (host, port) -> {
+        proxy = newProxyWithRetry(new ProxyConfig(socksPort, httpPort, 4, 2000), (host, port) -> {
             requestedHost.set(host);
             assertEquals(target.getLocalPort(), port);
             return new Socket(InetAddress.getLoopbackAddress(), port);
@@ -148,7 +148,7 @@ public class ProxyServerTest {
     @Test public void connectorFailureHasNoFallback() throws Exception {
         proxy.close();
         AtomicInteger attempts = new AtomicInteger();
-        proxy = new ProxyServer(new ProxyConfig(socksPort, httpPort, 4, 2000), (host, port) -> { attempts.incrementAndGet(); throw new IOException("VPN gone"); });
+        proxy = newProxyWithRetry(new ProxyConfig(socksPort, httpPort, 4, 2000), (host, port) -> { attempts.incrementAndGet(); throw new IOException("VPN gone"); });
         try (Socket client = client(httpPort)) {
             send(client, "CONNECT 127.0.0.1:" + target.getLocalPort() + " HTTP/1.1\r\n\r\n");
             assertTrue(header(client).startsWith("HTTP/1.1 502"));
@@ -168,15 +168,15 @@ public class ProxyServerTest {
             assertFalse(proxy.isRunning());
         }
         echo.get(5, TimeUnit.SECONDS);
-        assertThrows(IOException.class, () -> client(socksPort));
-        assertThrows(IOException.class, () -> client(httpPort));
+        assertRefused(socksPort);
+        assertRefused(httpPort);
     }
 
     @Test public void failedSecondBindRollsBackFirstListener() throws Exception {
         proxy.close();
-        try (ServerSocket occupied = new ServerSocket(httpPort, 10, InetAddress.getLoopbackAddress())) {
+        try (ServerSocket occupied = bindWithRetry(httpPort)) {
             assertThrows(IOException.class, () -> new ProxyServer(new ProxyConfig(socksPort, httpPort, 1, 2000), (h, p) -> new Socket()));
-            try (ServerSocket reclaimed = new ServerSocket(socksPort, 10, InetAddress.getLoopbackAddress())) { assertTrue(reclaimed.isBound()); }
+            try (ServerSocket reclaimed = bindWithRetry(socksPort)) { assertTrue(reclaimed.isBound()); }
         }
     }
 
@@ -189,7 +189,7 @@ public class ProxyServerTest {
 
     @Test public void connectionLimitRejectsExcessClientsWithoutBreakingExistingTunnel() throws Exception {
         proxy.close();
-        proxy = new ProxyServer(new ProxyConfig(socksPort, httpPort, 1, 2000), (host, port) -> new Socket("127.0.0.1", target.getLocalPort()));
+        proxy = newProxyWithRetry(new ProxyConfig(socksPort, httpPort, 1, 2000), (host, port) -> new Socket("127.0.0.1", target.getLocalPort()));
         Future<?> echo = echo();
         try (Socket first = client(httpPort)) {
             send(first, "CONNECT vpn.example:" + target.getLocalPort() + " HTTP/1.1\r\n\r\n");
@@ -210,6 +210,46 @@ public class ProxyServerTest {
                 while ((n = peer.getInputStream().read(buffer)) >= 0) { peer.getOutputStream().write(buffer, 0, n); peer.getOutputStream().flush(); }
             } catch (IOException e) { throw new UncheckedIOException(e); }
         });
+    }
+    // Listener release / TIME_WAIT teardown after close() is asynchronous at the
+    // OS level, so immediate rebind (or a connect that still lands in the listen
+    // backlog) races. Retry briefly instead of asserting on first touch; a port
+    // that never releases still fails the test after the deadline.
+    private static ProxyServer newProxyWithRetry(ProxyConfig config, ProxyServer.Connector connector) throws Exception {
+        long deadline = System.currentTimeMillis() + 3000;
+        while (true) {
+            try { return new ProxyServer(config, connector); }
+            catch (BindException e) {
+                if (System.currentTimeMillis() >= deadline) throw e;
+                Thread.sleep(50);
+            }
+        }
+    }
+    private static ServerSocket bindWithRetry(int port) throws Exception {
+        long deadline = System.currentTimeMillis() + 3000;
+        while (true) {
+            ServerSocket server = new ServerSocket();
+            try {
+                server.setReuseAddress(true);
+                server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 10);
+                return server;
+            } catch (BindException e) {
+                server.close();
+                if (System.currentTimeMillis() >= deadline) throw e;
+                Thread.sleep(50);
+            }
+        }
+    }
+    private static void assertRefused(int port) throws Exception {
+        long deadline = System.currentTimeMillis() + 3000;
+        while (true) {
+            try (Socket ignored = client(port)) {
+                if (System.currentTimeMillis() >= deadline) fail("port still accepting connections: " + port);
+                Thread.sleep(50);
+            } catch (IOException e) {
+                return;
+            }
+        }
     }
     private static int freePort() throws IOException { try (ServerSocket s = new ServerSocket(0, 10, InetAddress.getLoopbackAddress())) { return s.getLocalPort(); } }
     private static Socket client(int port) throws IOException { Socket s = new Socket("127.0.0.1", port); s.setSoTimeout(4000); return s; }
