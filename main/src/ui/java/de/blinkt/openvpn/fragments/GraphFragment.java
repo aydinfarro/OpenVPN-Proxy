@@ -6,7 +6,6 @@
 package de.blinkt.openvpn.fragments;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Bundle;
 import android.os.Handler;
@@ -91,15 +90,8 @@ public class GraphFragment extends Fragment implements VpnStatus.ByteCountListen
         mColourOut = getActivity().getResources().getColor(R.color.home_success);
         mColourPoint = getActivity().getResources().getColor(R.color.home_ink);
 
-        int currentNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        switch (currentNightMode) {
-            case Configuration.UI_MODE_NIGHT_NO:
-                mTextColour = getActivity().getResources().getColor(android.R.color.primary_text_light);
-                break;
-            case Configuration.UI_MODE_NIGHT_YES:
-                mTextColour = getActivity().getResources().getColor(android.R.color.primary_text_dark);
-                break;
-        }
+        // Phone home is always dark; axis/legend text must stay legible on it.
+        mTextColour = getActivity().getResources().getColor(R.color.home_secondary);
 
         logScaleView.setOnCheckedChangeListener((buttonView, isChecked) -> {
             mLogScale = isChecked;

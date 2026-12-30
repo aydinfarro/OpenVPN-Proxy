@@ -1,15 +1,21 @@
 <resources>
-    <color name="home_canvas">#F3F4F8</color>
-    <color name="home_surface">#FFFFFF</color>
-    <color name="home_ink">#161821</color>
-    <color name="home_secondary">#626571</color>
-    <color name="home_blue">#075EDB</color>
-    <color name="home_track">#E3E5EB</color>
-    <color name="home_segment">#FFFFFF</color>
-    <color name="home_divider">#D6D9E1</color>
-    <color name="home_success">#097B4C</color>
-    <color name="home_danger">#BB303D</color>
-    <color name="home_halo">#E1EDFF</color>
-    <color name="home_start">#0863DB</color>
-    <color name="home_stop">#BC3042</color>
+    <!-- Premium dark phone palette (always-dark home UI, see MainActivity night mode). -->
+    <color name="home_canvas">#0B0B10</color>
+    <color name="home_surface">#101016</color>
+    <color name="home_ink">#F5F5F7</color>
+    <color name="home_secondary">#9A9AA5</color>
+    <color name="home_blue">#7166FF</color>
+    <color name="home_track">#1D1D26</color>
+    <color name="home_segment">#3A3A48</color>
+    <color name="home_divider">#23232D</color>
+    <color name="home_success">#30D158</color>
+    <color name="home_danger">#FF453A</color>
+    <color name="home_halo">#221F33</color>
+    <color name="home_start">#7166FF</color>
+    <color name="home_stop">#FF453A</color>
+    <color name="home_card">#14141C</color>
+    <color name="home_stroke">#262631</color>
+    <color name="home_pill">#1B1B24</color>
+    <color name="home_accent_hi">#8B7CFF</color>
+    <color name="home_accent_lo">#6658F5</color>
 </resources>

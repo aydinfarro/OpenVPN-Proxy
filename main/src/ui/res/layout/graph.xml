@@ -17,6 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
+        android:textColor="@color/home_secondary"
         tools:text="some speed status" />
 
     <CheckBox
@@ -25,6 +26,7 @@
         android:layout_height="wrap_content"
         android:layout_above="@id/speedStatus"
         android:minHeight="48dp"
+        android:textColor="@color/home_ink"
         android:text="@string/use_logarithmic_scale" />
 
     <ListView
